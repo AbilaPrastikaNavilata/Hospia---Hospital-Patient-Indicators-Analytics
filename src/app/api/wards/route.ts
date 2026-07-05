@@ -1,0 +1,66 @@
+import { auth } from "@/auth";
+import { db } from "@/lib/db";
+
+// GET /api/wards - List all wards
+export const GET = auth(async (req) => {
+  if (!req.auth || !req.auth.user) {
+    return Response.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const wards = await db.ward.findMany({
+      orderBy: { nama_bangsal: "asc" },
+      include: {
+        createdBy: { select: { username: true } },
+        updatedBy: { select: { username: true } },
+        _count: {
+          select: {
+            patients: {
+              where: { status: "Dirawat" }
+            }
+          }
+        }
+      }
+    });
+
+    return Response.json(wards);
+  } catch (error: any) {
+    return Response.json({ message: error.message || "Failed to fetch wards" }, { status: 500 });
+  }
+}) as any;
+
+// POST /api/wards - Create a new ward
+export const POST = auth(async (req) => {
+  if (!req.auth || !req.auth.user) {
+    return Response.json({ message: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const body = await req.json();
+    const { nama_bangsal, jumlah_tempat_tidur, kelas, status_aktif } = body;
+
+    if (!nama_bangsal || !jumlah_tempat_tidur || !kelas) {
+      return Response.json({ message: "Missing required fields" }, { status: 400 });
+    }
+
+    const userId = (req.auth.user as any).id;
+
+    const newWard = await db.ward.create({
+      data: {
+        nama_bangsal,
+        jumlah_tempat_tidur: parseInt(jumlah_tempat_tidur),
+        kelas,
+        status_aktif: status_aktif !== undefined ? status_aktif : true,
+        createdById: userId,
+        updatedById: userId,
+      },
+    });
+
+    return Response.json(newWard, { status: 201 });
+  } catch (error: any) {
+    if (error.code === "P2002") {
+      return Response.json({ message: "Nama bangsal sudah terdaftar" }, { status: 400 });
+    }
+    return Response.json({ message: error.message || "Failed to create ward" }, { status: 500 });
+  }
+}) as any;

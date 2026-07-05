@@ -1,0 +1,77 @@
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  admin
+  perawat
+}
+
+model User {
+  id              String    @id @default(uuid())
+  username        String    @unique
+  password        String
+  role            Role
+  createdWards    Ward[]    @relation("WardCreatedBy")
+  updatedWards    Ward[]    @relation("WardUpdatedBy")
+  createdPatients Patient[] @relation("PatientCreatedBy")
+  updatedPatients Patient[] @relation("PatientUpdatedBy")
+}
+
+model Ward {
+  id                 String    @id @default(uuid())
+  nama_bangsal       String    @unique
+  jumlah_tempat_tidur Int
+  kelas              String
+  status_aktif       Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  
+  createdById        String
+  createdBy          User      @relation("WardCreatedBy", fields: [createdById], references: [id])
+  updatedById        String
+  updatedBy          User      @relation("WardUpdatedBy", fields: [updatedById], references: [id])
+
+  patients           Patient[]
+  indicators         Indicator[]
+}
+
+model Patient {
+  id             String    @id @default(uuid())
+  nama           String
+  no_rm          String    @unique
+  id_bangsal     String
+  ward           Ward      @relation(fields: [id_bangsal], references: [id])
+  tanggal_masuk  DateTime
+  tanggal_keluar DateTime?
+  status         String    // "Dirawat" atau "Keluar"
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  createdById    String
+  createdBy      User      @relation("PatientCreatedBy", fields: [createdById], references: [id])
+  updatedById    String
+  updatedBy      User      @relation("PatientUpdatedBy", fields: [updatedById], references: [id])
+}
+
+model Indicator {
+  id         String   @id @default(uuid())
+  bulan      Int
+  tahun      Int
+  id_bangsal String?  // null jika Total RS
+  ward       Ward?    @relation(fields: [id_bangsal], references: [id])
+  BOR        Float
+  ALOS       Float
+  LOS        Float
+  TOI        Float
+  BTO        Float
+  updatedAt  DateTime @updatedAt
+
+  @@unique([bulan, tahun, id_bangsal])
+}
