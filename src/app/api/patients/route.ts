@@ -18,8 +18,8 @@ export const GET = auth(async (req) => {
     
     if (search) {
       where.OR = [
-        { nama: { contains: search } },
-        { no_rm: { contains: search } }
+        { nama: { contains: search, mode: "insensitive" } },
+        { no_rm: { contains: search, mode: "insensitive" } }
       ];
     }
     
