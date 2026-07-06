@@ -19,7 +19,8 @@ Aplikasi ini menghitung indikator standar efisiensi rumah sakit sesuai pedoman D
 
 - 📊 **Dashboard Analitik Interaktif**: Visualisasi grafik tren real-time untuk 4 indikator utama (BOR, ALOS, TOI, BTO) serta Rata-rata Lama Rawat (LOS) per bangsal dan total rumah sakit.
 - 🛏️ **Manajemen Bangsal & Ruangan**: Kelola data bangsal, kapasitas Tempat Tidur (TT), kelas perawatan (VVIP, Kelas 1, ICU, NICU, PICU, Isolasi), dan status aktif.
-- 🏥 **Manajemen Pasien & Sensus Harian**: Pencatatan data pasien rawat inap, tanggal masuk, tanggal keluar, status perawatan, dan kalkulasi otomatis lama rawat (LOS).
+- 🏥 **Manajemen Pasien & Sensus Harian**: Pencatatan komprehensif data pasien rawat inap, termasuk **Tipe Kamar (Suite, Executive, Deluxe)**, **Dokter DPJP**, tanggal masuk/keluar, dan kalkulasi otomatis lama rawat (LOS).
+- 🔍 **Pencarian Cerdas**: Pencarian pasien yang cepat dan *case-insensitive* (tidak peka huruf besar/kecil), yang otomatis mereset tampilannya saat tidak digunakan.
 - 📄 **Ekspor Laporan PDF & Excel**: Cetak laporan bulanan indikator rumah sakit dan rekap data pasien secara langsung ke format **PDF** dan **Excel (.xlsx)**.
 - 🔐 **Autentikasi & Akun Berlapis (RBAC)**: Pembagian hak akses antara **Admin** (Akses Penuh) dan **Perawat** (Pencatatan Pasien & Sensus).
 - 🕵️ **Audit Trail & Logging**: Mencatat informasi akun yang menambah (`created_by`) dan mengubah (`updated_by`) setiap data pasien dan bangsal.

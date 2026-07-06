@@ -16,7 +16,7 @@ export const PUT = auth(async (req) => {
     }
 
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar } = body;
 
     const userId = (req.auth.user as any).id;
 
@@ -74,6 +74,9 @@ export const PUT = auth(async (req) => {
         ...(tanggal_masuk && { tanggal_masuk: new Date(tanggal_masuk) }),
         // Allow removing tanggal_keluar by passing null
         tanggal_keluar: tanggal_keluar ? new Date(tanggal_keluar) : null,
+        // Set dokter_dpjp directly
+        dokter_dpjp: dokter_dpjp !== undefined ? dokter_dpjp : existingPatient.dokter_dpjp,
+        tipe_kamar: tipe_kamar || existingPatient.tipe_kamar,
         status,
         updatedById: userId,
       },

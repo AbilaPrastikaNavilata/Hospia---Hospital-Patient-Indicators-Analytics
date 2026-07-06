@@ -13,6 +13,12 @@ enum Role {
   perawat
 }
 
+enum TipeKamar {
+  Suite
+  Executive
+  Deluxe
+}
+
 model User {
   id              String    @id @default(uuid())
   username        String    @unique
@@ -51,6 +57,8 @@ model Patient {
   tanggal_masuk  DateTime
   tanggal_keluar DateTime?
   status         String    // "Dirawat" atau "Keluar"
+  dokter_dpjp    String?   // Dokter Penanggung Jawab Pelayanan
+  tipe_kamar     TipeKamar @default(Deluxe) // Suite, Executive, Deluxe
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

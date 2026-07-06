@@ -33,6 +33,8 @@ interface Patient {
   tanggal_masuk: string;
   tanggal_keluar: string | null;
   status: string;
+  dokter_dpjp: string | null;
+  tipe_kamar: string;
   createdBy?: { username: string };
   updatedBy?: { username: string };
 }
@@ -76,6 +78,8 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
   const [formNoRm, setFormNoRm] = useState("");
   const [formTanggalMasuk, setFormTanggalMasuk] = useState("");
   const [formTanggalKeluar, setFormTanggalKeluar] = useState("");
+  const [formDokterDpjp, setFormDokterDpjp] = useState("");
+  const [formTipeKamar, setFormTipeKamar] = useState("Deluxe");
   const [formError, setFormError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
 
@@ -115,6 +119,8 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormNoRm("");
     setFormTanggalMasuk(new Date().toISOString().split("T")[0]);
     setFormTanggalKeluar("");
+    setFormDokterDpjp("");
+    setFormTipeKamar("Deluxe");
     setFormError("");
     setIsAddOpen(true);
   };
@@ -125,6 +131,8 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormNoRm(p.no_rm);
     setFormTanggalMasuk(new Date(p.tanggal_masuk).toISOString().split("T")[0]);
     setFormTanggalKeluar(p.tanggal_keluar ? new Date(p.tanggal_keluar).toISOString().split("T")[0] : "");
+    setFormDokterDpjp(p.dokter_dpjp || "");
+    setFormTipeKamar(p.tipe_kamar || "Deluxe");
     setFormError("");
     setIsEditOpen(true);
   };
@@ -143,7 +151,9 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           no_rm: formNoRm,
           id_bangsal: wardId,
           tanggal_masuk: formTanggalMasuk,
-          tanggal_keluar: formTanggalKeluar || null
+          tanggal_keluar: formTanggalKeluar || null,
+          dokter_dpjp: formDokterDpjp || null,
+          tipe_kamar: formTipeKamar
         })
       });
 
@@ -174,7 +184,9 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           no_rm: formNoRm,
           id_bangsal: wardId,
           tanggal_masuk: formTanggalMasuk,
-          tanggal_keluar: formTanggalKeluar || null
+          tanggal_keluar: formTanggalKeluar || null,
+          dokter_dpjp: formDokterDpjp || null,
+          tipe_kamar: formTipeKamar
         })
       });
 
@@ -267,10 +279,10 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
   const execBedsLimit = Math.max(5, Math.floor(totalBeds * 0.2));
   const deluxeBedsLimit = Math.max(0, totalBeds - suiteBedsLimit - execBedsLimit);
 
-  // Split active patients into rooms
-  const activeSuitePatients = activePatients.slice(0, suiteBedsLimit);
-  const activeExecPatients = activePatients.slice(suiteBedsLimit, suiteBedsLimit + execBedsLimit);
-  const activeDeluxePatients = activePatients.slice(suiteBedsLimit + execBedsLimit);
+  // Split active patients into rooms based on real tipe_kamar
+  const activeSuitePatients = activePatients.filter(p => p.tipe_kamar === "Suite");
+  const activeExecPatients = activePatients.filter(p => p.tipe_kamar === "Executive");
+  const activeDeluxePatients = activePatients.filter(p => p.tipe_kamar === "Deluxe");
 
   // Compute room statistics
   const suiteOccupancy = Math.round((activeSuitePatients.length / suiteBedsLimit) * 100) || 0;
@@ -296,14 +308,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     activeInRoom = activeDeluxePatients.length;
   }
 
-  // Doctors list to mock Doctor DPJP
-  const mockDoctors = [
-    "Dr. Ahmad Yani, Sp.PD",
-    "Dr. Sarah Lestari, Sp.A",
-    "Dr. Budi Santoso, Sp.B",
-    "Dr. Indah Permata, Sp.OG",
-    "Dr. Hendra Wijaya, Sp.JP"
-  ];
+
 
   if (loading) {
     return (
@@ -586,7 +591,6 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
               ) : (
                 filteredTablePatients.map((patient, index) => {
                   const roomNum = 100 + index + 1 + (selectedRoomType === "Executive" ? 10 : selectedRoomType === "Deluxe" ? 30 : 0);
-                  const docName = mockDoctors[index % mockDoctors.length];
                   
                   return (
                     <tr key={patient.id} className="hover:bg-slate-50/50 transition-colors duration-100">
@@ -604,7 +608,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                         <div className="text-[10px] text-slate-400 font-normal">RM: {patient.no_rm}</div>
                       </td>
                       <td className="py-3.5 px-5 font-medium text-slate-500">
-                        {docName}
+                        {patient.dokter_dpjp || <span className="text-slate-300 italic">-</span>}
                       </td>
                       <td className="py-3.5 px-5 font-semibold text-slate-500">
                         {new Date(patient.tanggal_masuk).toLocaleDateString("id-ID")}
@@ -697,6 +701,32 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
+                  <input
+                    type="text"
+                    value={formDokterDpjp}
+                    onChange={(e) => setFormDokterDpjp(e.target.value)}
+                    placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Kamar</label>
+                  <select
+                    required
+                    value={formTipeKamar}
+                    onChange={(e) => setFormTipeKamar(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  >
+                    <option value="Suite">Suite Room</option>
+                    <option value="Executive">Executive</option>
+                    <option value="Deluxe">Deluxe / VIP</option>
+                  </select>
+                </div>
+              </div>
+
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
                 <button
                   type="button"
@@ -777,6 +807,32 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                     onChange={(e) => setFormTanggalKeluar(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
+                  <input
+                    type="text"
+                    value={formDokterDpjp}
+                    onChange={(e) => setFormDokterDpjp(e.target.value)}
+                    placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Kamar</label>
+                  <select
+                    required
+                    value={formTipeKamar}
+                    onChange={(e) => setFormTipeKamar(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  >
+                    <option value="Suite">Suite Room</option>
+                    <option value="Executive">Executive</option>
+                    <option value="Deluxe">Deluxe / VIP</option>
+                  </select>
                 </div>
               </div>
 
