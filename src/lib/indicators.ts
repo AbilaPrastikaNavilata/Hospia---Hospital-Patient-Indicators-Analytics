@@ -136,32 +136,33 @@ export async function calculateIndicators(month: number, year: number) {
     const avgLOS = activeOrDischargedPatients > 0 ? totalLOSForAvg / activeOrDischargedPatients : 0;
 
     // Save/update indicators in the database
-    const indicator = await db.indicator.upsert({
+    const existingWardInd = await db.indicator.findFirst({
       where: {
-        bulan_tahun_id_bangsal: {
-          bulan: month,
-          tahun: year,
-          id_bangsal: ward.id,
-        },
-      },
-      update: {
-        BOR,
-        ALOS,
-        TOI,
-        BTO,
-        LOS: avgLOS,
-      },
-      create: {
         bulan: month,
         tahun: year,
         id_bangsal: ward.id,
-        BOR,
-        ALOS,
-        TOI,
-        BTO,
-        LOS: avgLOS,
       },
     });
+
+    if (existingWardInd) {
+      await db.indicator.update({
+        where: { id: existingWardInd.id },
+        data: { BOR, ALOS, TOI, BTO, LOS: avgLOS },
+      });
+    } else {
+      await db.indicator.create({
+        data: {
+          bulan: month,
+          tahun: year,
+          id_bangsal: ward.id,
+          BOR,
+          ALOS,
+          TOI,
+          BTO,
+          LOS: avgLOS,
+        },
+      });
+    }
 
     wardReports.push({
       wardId: ward.id,
@@ -195,32 +196,39 @@ export async function calculateIndicators(month: number, year: number) {
   }
   const totalRSAvgLOS = patients.length > 0 ? totalHospitalLOSAll / patients.length : 0;
 
-  const hospitalIndicator = await db.indicator.upsert({
+  const existingHospitalInd = await db.indicator.findFirst({
     where: {
-      bulan_tahun_id_bangsal: {
-        bulan: month,
-        tahun: year,
-        id_bangsal: null as any, // null represents total RS
-      },
-    },
-    update: {
-      BOR: totalRSBOR,
-      ALOS: totalRSALOS,
-      TOI: totalRSTOI,
-      BTO: totalRSBTO,
-      LOS: totalRSAvgLOS,
-    },
-    create: {
       bulan: month,
       tahun: year,
-      id_bangsal: null as any,
-      BOR: totalRSBOR,
-      ALOS: totalRSALOS,
-      TOI: totalRSTOI,
-      BTO: totalRSBTO,
-      LOS: totalRSAvgLOS,
+      id_bangsal: null,
     },
   });
+
+  if (existingHospitalInd) {
+    await db.indicator.update({
+      where: { id: existingHospitalInd.id },
+      data: {
+        BOR: totalRSBOR,
+        ALOS: totalRSALOS,
+        TOI: totalRSTOI,
+        BTO: totalRSBTO,
+        LOS: totalRSAvgLOS,
+      },
+    });
+  } else {
+    await db.indicator.create({
+      data: {
+        bulan: month,
+        tahun: year,
+        id_bangsal: null,
+        BOR: totalRSBOR,
+        ALOS: totalRSALOS,
+        TOI: totalRSTOI,
+        BTO: totalRSBTO,
+        LOS: totalRSAvgLOS,
+      },
+    });
+  }
 
   return {
     month,

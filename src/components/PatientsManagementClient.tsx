@@ -16,6 +16,7 @@ import {
   UserCheck
 } from "lucide-react";
 import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 
 interface Patient {
   id: string;
@@ -39,13 +40,16 @@ interface Ward {
 
 export default function PatientsManagementClient() {
   const { data: session } = useSession();
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get("search") || "";
+
   const [patients, setPatients] = useState<Patient[]>([]);
   const [wards, setWards] = useState<Ward[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   
   // Search & Filter State
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [selectedWard, setSelectedWard] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
 
@@ -66,6 +70,13 @@ export default function PatientsManagementClient() {
   useEffect(() => {
     fetchWards();
   }, []);
+
+  useEffect(() => {
+    const urlQuery = searchParams.get("search");
+    if (urlQuery !== null && urlQuery !== search) {
+      setSearch(urlQuery);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     fetchPatients();

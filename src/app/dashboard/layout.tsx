@@ -1,7 +1,8 @@
 import Sidebar from "@/components/Sidebar";
+import HeaderSearch from "@/components/HeaderSearch";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { Bell, Settings as SettingsIcon, Search } from "lucide-react";
+import { Bell, Settings as SettingsIcon } from "lucide-react";
 
 export default async function DashboardLayout({
   children,
@@ -33,15 +34,8 @@ export default async function DashboardLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4">
-            {/* Search Input Placeholder */}
-            <div className="relative max-w-xs hidden md:block">
-              <input
-                type="text"
-                placeholder="Cari bangsal atau pasien..."
-                className="w-48 xl:w-64 pl-9 pr-4 py-2 border border-slate-200 bg-slate-50 text-slate-700 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white transition-all duration-200"
-              />
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            </div>
+            {/* Interactive Header Search Bar */}
+            <HeaderSearch />
 
             {/* Notification */}
             <button className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-50 transition-colors duration-150 relative">
