@@ -59,6 +59,10 @@ model Patient {
   status         String    // "Dirawat" atau "Keluar"
   dokter_dpjp    String?   // Dokter Penanggung Jawab Pelayanan
   tipe_kamar     TipeKamar @default(Deluxe) // Suite, Executive, Deluxe
+  umur           Int?
+  tanggal_lahir  DateTime?
+  diagnosa       String?
+  cara_bayar     String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

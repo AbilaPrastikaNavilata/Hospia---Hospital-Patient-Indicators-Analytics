@@ -86,12 +86,17 @@ export const GET = auth(async (req) => {
       ["DAFTAR PASIEN RAWAT INAP"],
       [`Periode: ${month}/${year}`],
       [],
-      ["No. RM", "Nama Pasien", "Bangsal", "Kelas", "Tanggal Masuk", "Tanggal Keluar", "Status"]
+      ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Dokter DPJP", "Bangsal", "Kelas", "Tanggal Masuk", "Tanggal Keluar", "Status"]
     ];
 
     const patientRows = patients.map(p => [
       p.no_rm,
       p.nama,
+      p.umur !== null && p.umur !== undefined ? `${p.umur} Tahun` : "-",
+      p.tanggal_lahir ? new Date(p.tanggal_lahir).toLocaleDateString("id-ID") : "-",
+      p.diagnosa || "-",
+      p.cara_bayar || "-",
+      p.dokter_dpjp || "-",
       p.ward?.nama_bangsal || "-",
       p.ward?.kelas || "-",
       p.tanggal_masuk.toLocaleDateString("id-ID"),

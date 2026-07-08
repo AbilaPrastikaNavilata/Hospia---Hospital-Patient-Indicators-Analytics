@@ -26,7 +26,7 @@ import {
 } from "recharts";
 import Link from "next/link";
 import { jsPDF } from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 
 interface WardReport {
   wardId: string;
@@ -129,7 +129,13 @@ export default function DashboardClient() {
   };
 
   const handleExportExcel = () => {
-    window.open(`/api/export/excel?month=${month}&year=${year}`);
+    const a = document.createElement("a");
+    a.href = `/api/export/excel?month=${month}&year=${year}`;
+    a.download = `Hospia_Report_${month}_${year}.xlsx`;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const handleExportPDF = async () => {
@@ -177,7 +183,7 @@ export default function DashboardClient() {
         ["Average Length of Stay (LOS)", `${data.totalRS.LOS.toFixed(1)} Hari`, "Rata-rata hari perawatan semua pasien"],
       ];
 
-      doc.autoTable({
+      autoTable(doc, {
         startY: 55,
         head: summaryHeaders,
         body: summaryRows,
@@ -187,7 +193,8 @@ export default function DashboardClient() {
       });
 
       // Section 2: Wards Detail Table
-      doc.text("Rincian Per Bangsal", 14, doc.lastAutoTable.finalY + 15);
+      const finalY = doc.lastAutoTable.finalY || 100;
+      doc.text("Rincian Per Bangsal", 14, finalY + 15);
 
       const wardHeaders = [["Nama Bangsal", "Kapasitas TT", "BOR (%)", "ALOS (Hari)", "TOI (Hari)", "BTO (Kali)", "LOS (Hari)"]];
       const wardRows = data.wards.map(w => [
@@ -200,8 +207,8 @@ export default function DashboardClient() {
         `${w.LOS.toFixed(1)} Hari`
       ]);
 
-      doc.autoTable({
-        startY: doc.lastAutoTable.finalY + 20,
+      autoTable(doc, {
+        startY: finalY + 20,
         head: wardHeaders,
         body: wardRows,
         theme: "striped",

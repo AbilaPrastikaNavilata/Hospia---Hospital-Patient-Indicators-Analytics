@@ -55,7 +55,7 @@ export const POST = auth(async (req) => {
 
   try {
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar, umur, tanggal_lahir, diagnosa, cara_bayar } = body;
 
     if (!nama || !no_rm || !id_bangsal || !tanggal_masuk) {
       return Response.json({ message: "Missing required fields" }, { status: 400 });
@@ -99,6 +99,10 @@ export const POST = auth(async (req) => {
         status: patientStatus,
         dokter_dpjp: dokter_dpjp || null,
         tipe_kamar: tipe_kamar || "Deluxe",
+        umur: (umur !== undefined && umur !== null && umur !== "") ? parseInt(umur) : null,
+        tanggal_lahir: tanggal_lahir ? new Date(tanggal_lahir) : null,
+        diagnosa: diagnosa || null,
+        cara_bayar: cara_bayar || null,
         createdById: userId,
         updatedById: userId,
       },

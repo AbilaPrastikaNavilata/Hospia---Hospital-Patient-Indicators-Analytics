@@ -121,8 +121,10 @@ export async function calculateIndicators(month: number, year: number) {
     // ALOS = HP_discharged / PK
     const ALOS = pk > 0 ? totalLOSOfDischarged / pk : 0;
     
-    // TOI = ((TT * Hari) - HP) / PK
-    const TOI = pk > 0 ? ((tt * daysInMonth) - hp) / pk : 0;
+    // TOI = ((A - O) * t) / D
+    // A: tt, O: hp / daysInMonth, t: daysInMonth, D: pk
+    const O = hp / daysInMonth;
+    const TOI = pk > 0 ? ((tt - O) * daysInMonth) / pk : 0;
     
     // BTO = PK / TT
     const BTO = tt > 0 ? pk / tt : 0;
@@ -186,7 +188,10 @@ export async function calculateIndicators(month: number, year: number) {
   // 3. Calculate Total Hospital (Total RS)
   const totalRSBOR = totalHospitalBeds > 0 ? (totalHospitalHP / (totalHospitalBeds * daysInMonth)) * 100 : 0;
   const totalRSALOS = totalHospitalPK > 0 ? totalHospitalLOSForALOS / totalHospitalPK : 0;
-  const totalRSTOI = totalHospitalPK > 0 ? ((totalHospitalBeds * daysInMonth) - totalHospitalHP) / totalHospitalPK : 0;
+  // TOI = ((A - O) * t) / D
+  // A: totalHospitalBeds, O: totalHospitalHP / daysInMonth, t: daysInMonth, D: totalHospitalPK
+  const totalHospitalO = totalHospitalHP / daysInMonth;
+  const totalRSTOI = totalHospitalPK > 0 ? ((totalHospitalBeds - totalHospitalO) * daysInMonth) / totalHospitalPK : 0;
   const totalRSBTO = totalHospitalBeds > 0 ? totalHospitalPK / totalHospitalBeds : 0;
 
   // Average LOS across all patients in hospital

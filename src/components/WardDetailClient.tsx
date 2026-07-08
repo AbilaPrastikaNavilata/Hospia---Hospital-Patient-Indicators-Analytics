@@ -17,13 +17,18 @@ import {
   AlertCircle,
   Loader2,
   CheckCircle,
-  Clock
+  Clock,
+  FileSpreadsheet,
+  FileText
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { Toast, ToastType } from "./Toast";
 
 interface Patient {
   id: string;
@@ -37,6 +42,10 @@ interface Patient {
   tipe_kamar: string;
   createdBy?: { username: string };
   updatedBy?: { username: string };
+  umur?: number | null;
+  tanggal_lahir?: string | null;
+  diagnosa?: string | null;
+  cara_bayar?: string | null;
 }
 
 interface Ward {
@@ -73,6 +82,24 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
+  // Delete modal & Toast states
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [toast, setToast] = useState<{
+    show: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+  const showToast = (message: string, type: ToastType = "success") => {
+    setToast({ show: true, message, type });
+  };
+
   // Form states
   const [formNama, setFormNama] = useState("");
   const [formNoRm, setFormNoRm] = useState("");
@@ -80,8 +107,24 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
   const [formTanggalKeluar, setFormTanggalKeluar] = useState("");
   const [formDokterDpjp, setFormDokterDpjp] = useState("");
   const [formTipeKamar, setFormTipeKamar] = useState("Deluxe");
+  const [formUmur, setFormUmur] = useState("");
+  const [formTanggalLahir, setFormTanggalLahir] = useState("");
+  const [formDiagnosa, setFormDiagnosa] = useState("");
+  const [formCaraBayar, setFormCaraBayar] = useState("Umum");
   const [formError, setFormError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
+
+  const calculateAge = (birthDateString: string) => {
+    if (!birthDateString) return "";
+    const today = new Date();
+    const birthDate = new Date(birthDateString);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age >= 0 ? age.toString() : "";
+  };
 
   useEffect(() => {
     fetchData();
@@ -121,6 +164,10 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormTanggalKeluar("");
     setFormDokterDpjp("");
     setFormTipeKamar("Deluxe");
+    setFormUmur("");
+    setFormTanggalLahir("");
+    setFormDiagnosa("");
+    setFormCaraBayar("Umum");
     setFormError("");
     setIsAddOpen(true);
   };
@@ -133,6 +180,10 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormTanggalKeluar(p.tanggal_keluar ? new Date(p.tanggal_keluar).toISOString().split("T")[0] : "");
     setFormDokterDpjp(p.dokter_dpjp || "");
     setFormTipeKamar(p.tipe_kamar || "Deluxe");
+    setFormUmur(p.umur ? p.umur.toString() : "");
+    setFormTanggalLahir(p.tanggal_lahir ? new Date(p.tanggal_lahir).toISOString().split("T")[0] : "");
+    setFormDiagnosa(p.diagnosa || "");
+    setFormCaraBayar(p.cara_bayar || "Umum");
     setFormError("");
     setIsEditOpen(true);
   };
@@ -153,7 +204,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           tanggal_masuk: formTanggalMasuk,
           tanggal_keluar: formTanggalKeluar || null,
           dokter_dpjp: formDokterDpjp || null,
-          tipe_kamar: formTipeKamar
+          tipe_kamar: formTipeKamar,
+          umur: formUmur ? parseInt(formUmur) : null,
+          tanggal_lahir: formTanggalLahir || null,
+          diagnosa: formDiagnosa || null,
+          cara_bayar: formCaraBayar
         })
       });
 
@@ -186,7 +241,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           tanggal_masuk: formTanggalMasuk,
           tanggal_keluar: formTanggalKeluar || null,
           dokter_dpjp: formDokterDpjp || null,
-          tipe_kamar: formTipeKamar
+          tipe_kamar: formTipeKamar,
+          umur: formUmur ? parseInt(formUmur) : null,
+          tanggal_lahir: formTanggalLahir || null,
+          diagnosa: formDiagnosa || null,
+          cara_bayar: formCaraBayar
         })
       });
 
@@ -202,11 +261,17 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     }
   };
 
-  const handleDeletePatient = async (id: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus data pasien ini?")) return;
+  const confirmDeletePatient = (id: string, name: string) => {
+    setDeleteId(id);
+    setDeleteName(name);
+  };
+
+  const handleDeletePatient = async () => {
+    if (!deleteId) return;
+    setDeleteLoading(true);
 
     try {
-      const res = await fetch(`/api/patients/${id}`, {
+      const res = await fetch(`/api/patients/${deleteId}`, {
         method: "DELETE"
       });
 
@@ -215,9 +280,13 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         throw new Error(data.message || "Gagal menghapus pasien");
       }
 
+      showToast("Data pasien berhasil dihapus", "success");
       fetchData();
+      setDeleteId(null);
     } catch (err: any) {
-      alert(err.message);
+      showToast(err.message || "Gagal menghapus pasien", "error");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -243,16 +312,19 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     doc.setFont("helvetica", "bold");
     doc.text("Daftar Pasien Aktif & Riwayat Perawatan", 14, 45);
 
-    const headers = [["No. RM", "Nama Pasien", "Tgl. Masuk", "Tgl. Keluar", "Status"]];
-    const rows = patients.map(p => [
+    const headers = [["No. RM", "Nama Pasien", "Umur", "Cara Bayar", "Tipe Kamar", "Tgl. Masuk", "Dokter DPJP", "Diagnosa"]];
+    const rows = activePatients.map(p => [
       p.no_rm,
       p.nama,
+      p.umur ? `${p.umur} Thn` : "-",
+      p.cara_bayar || "-",
+      p.tipe_kamar,
       new Date(p.tanggal_masuk).toLocaleDateString("id-ID"),
-      p.tanggal_keluar ? new Date(p.tanggal_keluar).toLocaleDateString("id-ID") : "-",
-      p.status
+      p.dokter_dpjp || "-",
+      p.diagnosa || "-"
     ]);
 
-    doc.autoTable({
+    autoTable(doc, {
       startY: 50,
       head: headers,
       body: rows,
@@ -262,6 +334,38 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     });
 
     doc.save(`Laporan_Bangsal_${ward.nama_bangsal}.pdf`);
+  };
+
+  const handleExportExcel = () => {
+    if (!ward) return;
+
+    const headers = ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Tipe Kamar", "Tanggal Masuk", "Dokter DPJP"];
+    const rows = activePatients.map(p => [
+      p.no_rm,
+      p.nama,
+      p.umur ? `${p.umur} Tahun` : "-",
+      p.tanggal_lahir ? new Date(p.tanggal_lahir).toLocaleDateString("id-ID") : "-",
+      p.diagnosa || "-",
+      p.cara_bayar || "-",
+      p.tipe_kamar,
+      new Date(p.tanggal_masuk).toLocaleDateString("id-ID"),
+      p.dokter_dpjp || "-"
+    ]);
+
+    const worksheetData = [
+      [`LAPORAN AKTIF BANGSAL: ${ward.nama_bangsal.toUpperCase()}`],
+      [`Kelas: ${ward.kelas} | Total Bed: ${ward.jumlah_tempat_tidur} TT`],
+      [`Tanggal Unduh: ${new Date().toLocaleString("id-ID")} WIB`],
+      [],
+      headers,
+      ...rows
+    ];
+
+    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Pasien Aktif");
+    
+    XLSX.writeFile(workbook, `Laporan_Aktif_Bangsal_${ward.nama_bangsal}.xlsx`);
   };
 
   // 1. Calculate general metrics
@@ -360,15 +464,23 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <button
             onClick={handleCetakLaporan}
-            className="flex items-center gap-2 py-2 px-3 border border-slate-200 hover:border-emerald-100 hover:bg-emerald-50/20 text-slate-700 hover:text-emerald-700 text-xs font-semibold rounded-xl transition"
+            className="flex items-center gap-2 py-2.5 px-3 bg-white border border-slate-200 hover:border-emerald-100 hover:bg-emerald-50/20 text-slate-700 hover:text-emerald-700 text-xs font-semibold rounded-xl shadow-sm transition duration-150 w-full sm:w-auto justify-center"
           >
-            <Printer className="h-4 w-4" />
-            <span>Cetak Laporan</span>
+            <FileText className="h-4 w-4" />
+            <span>Download Laporan PDF</span>
+          </button>
+
+          <button
+            onClick={handleExportExcel}
+            className="flex items-center gap-2 py-2.5 px-3 bg-white border border-slate-200 hover:border-emerald-100 hover:bg-emerald-50/20 text-slate-700 hover:text-emerald-700 text-xs font-semibold rounded-xl shadow-sm transition duration-150 w-full sm:w-auto justify-center"
+          >
+            <FileSpreadsheet className="h-4 w-4" />
+            <span>Download Laporan Excel</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="flex items-center gap-2 py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-md shadow-emerald-600/10 transition"
+            className="flex items-center gap-2 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-md shadow-emerald-600/10 transition duration-150 w-full sm:w-auto justify-center"
           >
             <Plus className="h-4 w-4" />
             <span>Tambah Pasien</span>
@@ -575,7 +687,9 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
               <tr className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase tracking-wider">
                 <th className="py-3 px-5">No. Kamar</th>
                 <th className="py-3 px-5">Status</th>
-                <th className="py-3 px-5">Nama Pasien</th>
+                <th className="py-3 px-5">Nama Pasien / RM</th>
+                <th className="py-3 px-5">Umur / Tgl. Lahir</th>
+                <th className="py-3 px-5">Cara Bayar</th>
                 <th className="py-3 px-5">Dokter DPJP</th>
                 <th className="py-3 px-5">Tgl. Masuk</th>
                 <th className="py-3 px-5 text-right">Aksi</th>
@@ -584,7 +698,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
             <tbody className="divide-y divide-slate-100">
               {filteredTablePatients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 font-medium">
+                  <td colSpan={8} className="py-8 text-center text-slate-400 font-medium">
                     Tidak ada pasien aktif di kelas kamar ini.
                   </td>
                 </tr>
@@ -606,6 +720,35 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                       <td className="py-3.5 px-5 font-semibold text-slate-700">
                         <div>{patient.nama}</div>
                         <div className="text-[10px] text-slate-400 font-normal">RM: {patient.no_rm}</div>
+                        {patient.diagnosa && (
+                          <div className="text-[10px] text-rose-600 font-bold mt-0.5">Dx: {patient.diagnosa}</div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5 font-medium text-slate-600">
+                        <div>{patient.umur ? `${patient.umur} Thn` : "-"}</div>
+                        {patient.tanggal_lahir && (
+                          <div className="text-[10px] text-slate-400 font-normal">
+                            {new Date(patient.tanggal_lahir).toLocaleDateString("id-ID")}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5">
+                        {patient.cara_bayar === "BPJS" && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
+                            BPJS
+                          </span>
+                        )}
+                        {patient.cara_bayar === "Asuransi" && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-700 border border-purple-100">
+                            Asuransi
+                          </span>
+                        )}
+                        {patient.cara_bayar === "Umum" && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-50 text-slate-700 border border-slate-200">
+                            Umum
+                          </span>
+                        )}
+                        {!patient.cara_bayar && <span className="text-slate-300 italic">-</span>}
                       </td>
                       <td className="py-3.5 px-5 font-medium text-slate-500">
                         {patient.dokter_dpjp || <span className="text-slate-300 italic">-</span>}
@@ -622,7 +765,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                           <Edit2 className="h-3.5 w-3.5" />
                         </button>
                         <button
-                          onClick={() => handleDeletePatient(patient.id)}
+                          onClick={() => confirmDeletePatient(patient.id, patient.nama)}
                           className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
                           title="Hapus Pasien"
                         >
@@ -699,6 +842,59 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Lahir (Opsional)</label>
+                  <input
+                    type="date"
+                    value={formTanggalLahir}
+                    onChange={(e) => {
+                      const dob = e.target.value;
+                      setFormTanggalLahir(dob);
+                      if (dob) {
+                        setFormUmur(calculateAge(dob));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Umur (Tahun - Opsional)</label>
+                  <input
+                    type="number"
+                    value={formUmur}
+                    onChange={(e) => setFormUmur(e.target.value)}
+                    placeholder="Contoh: 25"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Diagnosa Masuk (Opsional)</label>
+                <input
+                  type="text"
+                  value={formDiagnosa}
+                  onChange={(e) => setFormDiagnosa(e.target.value)}
+                  placeholder="Contoh: Dyspepsia, GEA, Febris"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Pembayaran / Cara Bayar</label>
+                <select
+                  required
+                  value={formCaraBayar}
+                  onChange={(e) => setFormCaraBayar(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                >
+                  <option value="BPJS">BPJS Kesehatan</option>
+                  <option value="Asuransi">Asuransi Swasta</option>
+                  <option value="Umum">Umum / Mandiri</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -812,6 +1008,59 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Lahir (Opsional)</label>
+                  <input
+                    type="date"
+                    value={formTanggalLahir}
+                    onChange={(e) => {
+                      const dob = e.target.value;
+                      setFormTanggalLahir(dob);
+                      if (dob) {
+                        setFormUmur(calculateAge(dob));
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Umur (Tahun - Opsional)</label>
+                  <input
+                    type="number"
+                    value={formUmur}
+                    onChange={(e) => setFormUmur(e.target.value)}
+                    placeholder="Contoh: 25"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Diagnosa Masuk (Opsional)</label>
+                <input
+                  type="text"
+                  value={formDiagnosa}
+                  onChange={(e) => setFormDiagnosa(e.target.value)}
+                  placeholder="Contoh: Dyspepsia, GEA, Febris"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Pembayaran / Cara Bayar</label>
+                <select
+                  required
+                  value={formCaraBayar}
+                  onChange={(e) => setFormCaraBayar(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
+                >
+                  <option value="BPJS">BPJS Kesehatan</option>
+                  <option value="Asuransi">Asuransi Swasta</option>
+                  <option value="Umum">Umum / Mandiri</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
                   <input
                     type="text"
@@ -867,6 +1116,24 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           </div>
         </div>
       )}
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDeletePatient}
+        title="Hapus Data Pasien"
+        itemName={deleteName}
+        message="Apakah Anda yakin ingin menghapus data pasien ini secara permanen dari sistem? Tindakan ini tidak dapat dibatalkan."
+        isLoading={deleteLoading}
+      />
+
+      {/* Toast Notification */}
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, show: false }))}
+      />
     </div>
   );
 }

@@ -3,19 +3,18 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
+
 import {
   Home,
   Users,
   Settings,
-  LogOut,
   Menu,
   X,
   ChevronRight,
   Activity,
   BedDouble,
   Building2,
-  UserCheck
+  Clock
 } from "lucide-react";
 
 interface Ward {
@@ -29,7 +28,7 @@ export default function Sidebar() {
   const [wards, setWards] = useState<Ward[]>([]);
   const [loading, setLoading] = useState(true);
   const pathname = usePathname();
-  const { data: session } = useSession();
+
 
   useEffect(() => {
     async function fetchWards() {
@@ -51,14 +50,13 @@ export default function Sidebar() {
   const isActive = (path: string) => pathname === path;
   const isWardActive = (id: string) => pathname === `/dashboard/wards/${id}`;
 
-  const handleLogout = () => {
-    signOut({ callbackUrl: "/login" });
-  };
+
 
   const navItems = [
     { name: "Beranda", path: "/dashboard", icon: Home },
     { name: "Kelola Pasien", path: "/dashboard/patients", icon: Users },
     { name: "Kelola Bangsal", path: "/dashboard/wards", icon: Building2 },
+    { name: "Riwayat Pasien", path: "/dashboard/history", icon: Clock },
   ];
 
   return (
@@ -165,34 +163,9 @@ export default function Sidebar() {
               })}
             </div>
           </div>
-        </div>
-
-        {/* User Session & Logout */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50/50">
-          <div className="flex items-center gap-3 px-2 py-3 mb-3">
-            <div className="h-9 w-9 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-sm shadow-inner uppercase">
-              {session?.user?.name ? session.user.name.slice(0, 2) : "US"}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold text-slate-800 truncate uppercase">
-                {session?.user?.name || "User"}
-              </p>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <UserCheck className="h-3 w-3 text-emerald-600" />
-                <span className="text-[10px] text-slate-500 capitalize font-medium">
-                  {(session?.user as any)?.role || "Perawat"}
-                </span>
-              </div>
-            </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-white border border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-100 hover:bg-rose-50/20 text-xs font-semibold rounded-xl shadow-sm transition-all duration-200 active:scale-95"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Keluar Akun</span>
-          </button>
-        </div>
+
+
       </aside>
     </>
   );

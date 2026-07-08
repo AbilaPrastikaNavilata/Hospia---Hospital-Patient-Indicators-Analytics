@@ -17,6 +17,9 @@ import {
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { Toast, ToastType } from "./Toast";
+import { PatientFormModal } from "./PatientFormModal";
 
 interface Patient {
   id: string;
@@ -31,6 +34,10 @@ interface Patient {
   ward?: { nama_bangsal: string; kelas: string };
   createdBy?: { username: string };
   updatedBy?: { username: string };
+  umur?: number | null;
+  tanggal_lahir?: string | null;
+  diagnosa?: string | null;
+  cara_bayar?: string | null;
 }
 
 interface Ward {
@@ -53,12 +60,30 @@ export default function PatientsManagementClient() {
   // Search & Filter State
   const [search, setSearch] = useState(initialSearch);
   const [selectedWard, setSelectedWard] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const selectedStatus = "Dirawat";
 
   // Modals state
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+
+  // Delete modal & Toast states
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [toast, setToast] = useState<{
+    show: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+  const showToast = (message: string, type: ToastType = "success") => {
+    setToast({ show: true, message, type });
+  };
 
   // Form states
   const [formNama, setFormNama] = useState("");
@@ -68,8 +93,24 @@ export default function PatientsManagementClient() {
   const [formTanggalKeluar, setFormTanggalKeluar] = useState("");
   const [formDokterDpjp, setFormDokterDpjp] = useState("");
   const [formTipeKamar, setFormTipeKamar] = useState("Deluxe");
+  const [formUmur, setFormUmur] = useState("");
+  const [formTanggalLahir, setFormTanggalLahir] = useState("");
+  const [formDiagnosa, setFormDiagnosa] = useState("");
+  const [formCaraBayar, setFormCaraBayar] = useState("Umum");
   const [formError, setFormError] = useState("");
   const [formLoading, setFormLoading] = useState(false);
+
+  const calculateAge = (birthDateString: string) => {
+    if (!birthDateString) return "";
+    const today = new Date();
+    const birthDate = new Date(birthDateString);
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--;
+    }
+    return age >= 0 ? age.toString() : "";
+  };
 
   useEffect(() => {
     fetchWards();
@@ -127,6 +168,10 @@ export default function PatientsManagementClient() {
     setFormTanggalKeluar("");
     setFormDokterDpjp("");
     setFormTipeKamar("Deluxe");
+    setFormUmur("");
+    setFormTanggalLahir("");
+    setFormDiagnosa("");
+    setFormCaraBayar("Umum");
     setFormError("");
     setIsAddOpen(true);
   };
@@ -140,6 +185,10 @@ export default function PatientsManagementClient() {
     setFormTanggalKeluar(p.tanggal_keluar ? new Date(p.tanggal_keluar).toISOString().split("T")[0] : "");
     setFormDokterDpjp(p.dokter_dpjp || "");
     setFormTipeKamar(p.tipe_kamar || "Deluxe");
+    setFormUmur(p.umur ? p.umur.toString() : "");
+    setFormTanggalLahir(p.tanggal_lahir ? new Date(p.tanggal_lahir).toISOString().split("T")[0] : "");
+    setFormDiagnosa(p.diagnosa || "");
+    setFormCaraBayar(p.cara_bayar || "Umum");
     setFormError("");
     setIsEditOpen(true);
   };
@@ -160,7 +209,11 @@ export default function PatientsManagementClient() {
           tanggal_masuk: formTanggalMasuk,
           tanggal_keluar: formTanggalKeluar || null,
           dokter_dpjp: formDokterDpjp || null,
-          tipe_kamar: formTipeKamar
+          tipe_kamar: formTipeKamar,
+          umur: formUmur ? parseInt(formUmur) : null,
+          tanggal_lahir: formTanggalLahir || null,
+          diagnosa: formDiagnosa || null,
+          cara_bayar: formCaraBayar
         })
       });
 
@@ -168,7 +221,8 @@ export default function PatientsManagementClient() {
       if (!res.ok) throw new Error(data.message || "Gagal menyimpan data pasien");
 
       setIsAddOpen(false);
-      fetchPatients();
+      await fetchPatients();
+      showToast(`Pasien ${formNama} berhasil ditambahkan`, "success");
     } catch (err: any) {
       setFormError(err.message);
     } finally {
@@ -193,7 +247,11 @@ export default function PatientsManagementClient() {
           tanggal_masuk: formTanggalMasuk,
           tanggal_keluar: formTanggalKeluar || null,
           dokter_dpjp: formDokterDpjp || null,
-          tipe_kamar: formTipeKamar
+          tipe_kamar: formTipeKamar,
+          umur: formUmur ? parseInt(formUmur) : null,
+          tanggal_lahir: formTanggalLahir || null,
+          diagnosa: formDiagnosa || null,
+          cara_bayar: formCaraBayar
         })
       });
 
@@ -201,7 +259,9 @@ export default function PatientsManagementClient() {
       if (!res.ok) throw new Error(data.message || "Gagal memperbarui data pasien");
 
       setIsEditOpen(false);
-      fetchPatients();
+      setSelectedPatient(null);
+      await fetchPatients();
+      showToast(`Data pasien ${formNama} berhasil diperbarui`, "success");
     } catch (err: any) {
       setFormError(err.message);
     } finally {
@@ -209,11 +269,17 @@ export default function PatientsManagementClient() {
     }
   };
 
-  const handleDeletePatient = async (id: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus data pasien ini?")) return;
+  const confirmDeletePatient = (id: string, name: string) => {
+    setDeleteId(id);
+    setDeleteName(name);
+  };
+
+  const handleDeletePatient = async () => {
+    if (!deleteId) return;
+    setDeleteLoading(true);
 
     try {
-      const res = await fetch(`/api/patients/${id}`, {
+      const res = await fetch(`/api/patients/${deleteId}`, {
         method: "DELETE"
       });
 
@@ -222,9 +288,13 @@ export default function PatientsManagementClient() {
         throw new Error(data.message || "Gagal menghapus pasien");
       }
 
+      showToast("Data pasien berhasil dihapus", "success");
       fetchPatients();
+      setDeleteId(null);
     } catch (err: any) {
-      alert(err.message);
+      showToast(err.message || "Gagal menghapus pasien", "error");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -251,7 +321,7 @@ export default function PatientsManagementClient() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+      <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
         {/* Search */}
         <div className="relative">
           <input
@@ -279,23 +349,9 @@ export default function PatientsManagementClient() {
           <Building2 className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
         </div>
 
-        {/* Status Filter */}
-        <div className="relative">
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="appearance-none w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white cursor-pointer"
-          >
-            <option value="">Semua Status</option>
-            <option value="Dirawat">Dirawat</option>
-            <option value="Keluar">Sudah Keluar</option>
-          </select>
-          <Tag className="absolute left-3 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
-        </div>
-
         {/* Total stats */}
         <div className="text-right text-xs font-bold text-slate-500 pr-2">
-          Total: {patients.length} Pasien ditemukan
+          Total: {patients.length} Pasien aktif ditemukan
         </div>
       </div>
 
@@ -320,7 +376,9 @@ export default function PatientsManagementClient() {
               <thead>
                 <tr className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase tracking-wider">
                   <th className="py-3 px-5">No. RM</th>
-                  <th className="py-3 px-5">Nama Pasien</th>
+                  <th className="py-3 px-5">Nama / Diagnosa</th>
+                  <th className="py-3 px-5">Umur / Tgl. Lahir</th>
+                  <th className="py-3 px-5">Cara Bayar</th>
                   <th className="py-3 px-5">Bangsal / Kelas</th>
                   <th className="py-3 px-5">Dokter DPJP</th>
                   <th className="py-3 px-5">Tipe Kamar</th>
@@ -337,7 +395,36 @@ export default function PatientsManagementClient() {
                       {patient.no_rm}
                     </td>
                     <td className="py-3.5 px-5 font-semibold text-slate-700">
-                      {patient.nama}
+                      <div>{patient.nama}</div>
+                      {patient.diagnosa && (
+                        <div className="text-[10px] text-rose-600 font-bold mt-0.5">Dx: {patient.diagnosa}</div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-5 font-medium text-slate-600">
+                      <div>{patient.umur ? `${patient.umur} Thn` : "-"}</div>
+                      {patient.tanggal_lahir && (
+                        <div className="text-[10px] text-slate-400 font-normal">
+                          {new Date(patient.tanggal_lahir).toLocaleDateString("id-ID")}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-5">
+                      {patient.cara_bayar === "BPJS" && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-50 text-blue-700 border border-blue-100">
+                          BPJS
+                        </span>
+                      )}
+                      {patient.cara_bayar === "Asuransi" && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-50 text-purple-700 border border-purple-100">
+                          Asuransi
+                        </span>
+                      )}
+                      {patient.cara_bayar === "Umum" && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-50 text-slate-700 border border-slate-200">
+                          Umum
+                        </span>
+                      )}
+                      {!patient.cara_bayar && <span className="text-slate-300 italic">-</span>}
                     </td>
                     <td className="py-3.5 px-5 font-medium text-slate-600">
                       {patient.ward ? (
@@ -387,7 +474,7 @@ export default function PatientsManagementClient() {
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDeletePatient(patient.id)}
+                        onClick={() => confirmDeletePatient(patient.id, patient.nama)}
                         className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
                         title="Hapus Pasien"
                       >
@@ -403,263 +490,74 @@ export default function PatientsManagementClient() {
       </div>
 
       {/* Add Patient Modal */}
-      {isAddOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden animate-zoomIn">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-slate-800">Tambah Pasien Baru</h3>
-              <button onClick={() => setIsAddOpen(false)} className="text-slate-400 hover:text-slate-600 text-xs font-bold">Tutup</button>
-            </div>
-            
-            <form onSubmit={handleAddPatient} className="p-5 space-y-4 text-xs font-medium">
-              {formError && (
-                <div className="p-3 bg-rose-50 text-rose-700 border border-rose-100 rounded-xl flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
+      <PatientFormModal
+        mode="add"
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        onSubmit={handleAddPatient}
+        formLoading={formLoading}
+        formError={formError}
+        wards={wards}
+        formNama={formNama} setFormNama={setFormNama}
+        formNoRm={formNoRm} setFormNoRm={setFormNoRm}
+        formWardId={formWardId} setFormWardId={setFormWardId}
+        formTanggalMasuk={formTanggalMasuk} setFormTanggalMasuk={setFormTanggalMasuk}
+        formTanggalKeluar={formTanggalKeluar} setFormTanggalKeluar={setFormTanggalKeluar}
+        formTanggalLahir={formTanggalLahir} setFormTanggalLahir={setFormTanggalLahir}
+        formUmur={formUmur} setFormUmur={setFormUmur}
+        formDiagnosa={formDiagnosa} setFormDiagnosa={setFormDiagnosa}
+        formCaraBayar={formCaraBayar} setFormCaraBayar={setFormCaraBayar}
+        formDokterDpjp={formDokterDpjp} setFormDokterDpjp={setFormDokterDpjp}
+        formTipeKamar={formTipeKamar} setFormTipeKamar={setFormTipeKamar}
+        calculateAge={calculateAge}
+      />
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Nama Pasien</label>
-                <input
-                  type="text"
-                  required
-                  value={formNama}
-                  onChange={(e) => setFormNama(e.target.value)}
-                  placeholder="Nama Lengkap Pasien"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">No. Rekam Medis (RM)</label>
-                <input
-                  type="text"
-                  required
-                  value={formNoRm}
-                  onChange={(e) => setFormNoRm(e.target.value)}
-                  placeholder="Contoh: RM-123456"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Bangsal Penempatan</label>
-                <select
-                  required
-                  value={formWardId}
-                  onChange={(e) => setFormWardId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-805 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                >
-                  <option value="" disabled>Pilih Bangsal</option>
-                  {wards.filter(w => w.status_aktif).map(w => (
-                    <option key={w.id} value={w.id}>{w.nama_bangsal} ({w.kelas})</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Masuk</label>
-                  <input
-                    type="date"
-                    required
-                    value={formTanggalMasuk}
-                    onChange={(e) => setFormTanggalMasuk(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Keluar (Opsional)</label>
-                  <input
-                    type="date"
-                    value={formTanggalKeluar}
-                    onChange={(e) => setFormTanggalKeluar(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
-                  <input
-                    type="text"
-                    value={formDokterDpjp}
-                    onChange={(e) => setFormDokterDpjp(e.target.value)}
-                    placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Kamar</label>
-                  <select
-                    required
-                    value={formTipeKamar}
-                    onChange={(e) => setFormTipeKamar(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  >
-                    <option value="Suite">Suite Room</option>
-                    <option value="Executive">Executive</option>
-                    <option value="Deluxe">Deluxe / VIP</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddOpen(false)}
-                  className="px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-md shadow-emerald-600/10 flex items-center gap-1.5"
-                >
-                  {formLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Simpan Pasien</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Edit Patient Modal */}
-      {isEditOpen && selectedPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden animate-zoomIn">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-slate-800">Edit Data Pasien</h3>
-              <button onClick={() => setIsEditOpen(false)} className="text-slate-400 hover:text-slate-600 text-xs font-bold">Tutup</button>
-            </div>
-            
-            <form onSubmit={handleEditPatient} className="p-5 space-y-4 text-xs font-medium">
-              {formError && (
-                <div className="p-3 bg-rose-50 text-rose-700 border border-rose-100 rounded-xl flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{formError}</span>
-                </div>
-              )}
+      <PatientFormModal
+        mode="edit"
+        isOpen={isEditOpen}
+        onClose={() => setIsEditOpen(false)}
+        onSubmit={handleEditPatient}
+        formLoading={formLoading}
+        formError={formError}
+        wards={wards}
+        formNama={formNama} setFormNama={setFormNama}
+        formNoRm={formNoRm} setFormNoRm={setFormNoRm}
+        formWardId={formWardId} setFormWardId={setFormWardId}
+        formTanggalMasuk={formTanggalMasuk} setFormTanggalMasuk={setFormTanggalMasuk}
+        formTanggalKeluar={formTanggalKeluar} setFormTanggalKeluar={setFormTanggalKeluar}
+        formTanggalLahir={formTanggalLahir} setFormTanggalLahir={setFormTanggalLahir}
+        formUmur={formUmur} setFormUmur={setFormUmur}
+        formDiagnosa={formDiagnosa} setFormDiagnosa={setFormDiagnosa}
+        formCaraBayar={formCaraBayar} setFormCaraBayar={setFormCaraBayar}
+        formDokterDpjp={formDokterDpjp} setFormDokterDpjp={setFormDokterDpjp}
+        formTipeKamar={formTipeKamar} setFormTipeKamar={setFormTipeKamar}
+        calculateAge={calculateAge}
+        createdBy={selectedPatient?.createdBy?.username}
+        updatedBy={selectedPatient?.updatedBy?.username}
+      />
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Nama Pasien</label>
-                <input
-                  type="text"
-                  required
-                  value={formNama}
-                  onChange={(e) => setFormNama(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">No. Rekam Medis (RM)</label>
-                <input
-                  type="text"
-                  required
-                  value={formNoRm}
-                  onChange={(e) => setFormNoRm(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Bangsal Penempatan</label>
-                <select
-                  required
-                  value={formWardId}
-                  onChange={(e) => setFormWardId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                >
-                  {wards.map(w => (
-                    <option key={w.id} value={w.id}>{w.nama_bangsal} ({w.kelas})</option>
-                  ))}
-                </select>
-              </div>
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDeletePatient}
+        title="Hapus Data Pasien"
+        itemName={deleteName}
+        message="Apakah Anda yakin ingin menghapus data pasien ini secara permanen dari sistem? Tindakan ini tidak dapat dibatalkan."
+        isLoading={deleteLoading}
+      />
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Masuk</label>
-                  <input
-                    type="date"
-                    required
-                    value={formTanggalMasuk}
-                    onChange={(e) => setFormTanggalMasuk(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Keluar (Opsional)</label>
-                  <input
-                    type="date"
-                    value={formTanggalKeluar}
-                    onChange={(e) => setFormTanggalKeluar(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
-                  <input
-                    type="text"
-                    value={formDokterDpjp}
-                    onChange={(e) => setFormDokterDpjp(e.target.value)}
-                    placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Kamar</label>
-                  <select
-                    required
-                    value={formTipeKamar}
-                    onChange={(e) => setFormTipeKamar(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  >
-                    <option value="Suite">Suite Room</option>
-                    <option value="Executive">Executive</option>
-                    <option value="Deluxe">Deluxe / VIP</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Audit logs display */}
-              <div className="p-3 bg-slate-50 border border-slate-200/40 rounded-xl space-y-1.5 text-[9px] text-slate-400 font-semibold uppercase tracking-wider">
-                {selectedPatient.createdBy && (
-                  <p>Dibuat oleh: <span className="text-slate-600">{selectedPatient.createdBy.username}</span></p>
-                )}
-                {selectedPatient.updatedBy && (
-                  <p>Terakhir diupdate oleh: <span className="text-slate-600">{selectedPatient.updatedBy.username}</span></p>
-                )}
-              </div>
-
-              <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsEditOpen(false)}
-                  className="px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl font-semibold"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={formLoading}
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-md shadow-emerald-600/10 flex items-center gap-1.5"
-                >
-                  {formLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>Simpan Perubahan</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {/* Toast Notification */}
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, show: false }))}
+      />
     </div>
   );
 }

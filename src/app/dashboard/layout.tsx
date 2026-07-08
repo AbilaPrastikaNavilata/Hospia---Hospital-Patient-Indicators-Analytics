@@ -1,8 +1,8 @@
 import Sidebar from "@/components/Sidebar";
 import HeaderSearch from "@/components/HeaderSearch";
+import HeaderActions from "@/components/HeaderActions";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { Bell, Settings as SettingsIcon } from "lucide-react";
 
 export default async function DashboardLayout({
   children,
@@ -37,34 +37,8 @@ export default async function DashboardLayout({
             {/* Interactive Header Search Bar */}
             <HeaderSearch />
 
-            {/* Notification */}
-            <button className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-50 transition-colors duration-150 relative">
-              <Bell className="h-5 w-5" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
-            </button>
-
-            {/* Settings */}
-            <button className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-50 transition-colors duration-150">
-              <SettingsIcon className="h-5 w-5" />
-            </button>
-
-            {/* Divider */}
-            <div className="h-6 w-px bg-slate-200 my-auto hidden sm:block"></div>
-
-            {/* User Info / Avatar */}
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-md uppercase">
-                {session.user?.name ? session.user.name.slice(0, 2) : "US"}
-              </div>
-              <div className="text-left hidden sm:block">
-                <p className="text-xs font-semibold text-slate-800 leading-tight uppercase">
-                  {session.user?.name || "User"}
-                </p>
-                <p className="text-[10px] font-medium text-slate-400 capitalize">
-                  {(session.user as any).role || "Staff"}
-                </p>
-              </div>
-            </div>
+            {/* Header Actions (Notification, Settings/Logout, User Avatar) */}
+            <HeaderActions session={session} />
           </div>
         </header>
 

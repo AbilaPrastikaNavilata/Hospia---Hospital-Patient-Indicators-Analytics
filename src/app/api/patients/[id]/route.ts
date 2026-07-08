@@ -16,7 +16,7 @@ export const PUT = auth(async (req) => {
     }
 
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar, umur, tanggal_lahir, diagnosa, cara_bayar } = body;
 
     const userId = (req.auth.user as any).id;
 
@@ -77,6 +77,10 @@ export const PUT = auth(async (req) => {
         // Set dokter_dpjp directly
         dokter_dpjp: dokter_dpjp !== undefined ? dokter_dpjp : existingPatient.dokter_dpjp,
         tipe_kamar: tipe_kamar || existingPatient.tipe_kamar,
+        umur: umur !== undefined ? ((umur !== null && umur !== "") ? parseInt(umur) : null) : existingPatient.umur,
+        tanggal_lahir: tanggal_lahir !== undefined ? (tanggal_lahir ? new Date(tanggal_lahir) : null) : existingPatient.tanggal_lahir,
+        diagnosa: diagnosa !== undefined ? (diagnosa || null) : existingPatient.diagnosa,
+        cara_bayar: cara_bayar !== undefined ? (cara_bayar || null) : existingPatient.cara_bayar,
         status,
         updatedById: userId,
       },

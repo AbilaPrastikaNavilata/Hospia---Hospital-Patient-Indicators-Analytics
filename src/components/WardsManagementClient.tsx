@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { Toast, ToastType } from "./Toast";
 
 interface Ward {
   id: string;
@@ -38,6 +40,24 @@ export default function WardsManagementClient() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedWard, setSelectedWard] = useState<Ward | null>(null);
+
+  // Delete modal & Toast states
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [toast, setToast] = useState<{
+    show: boolean;
+    message: string;
+    type: ToastType;
+  }>({
+    show: false,
+    message: "",
+    type: "success",
+  });
+
+  const showToast = (message: string, type: ToastType = "success") => {
+    setToast({ show: true, message, type });
+  };
 
   // Form states
   const [formNama, setFormNama] = useState("");
@@ -144,11 +164,17 @@ export default function WardsManagementClient() {
     }
   };
 
-  const handleDeleteWard = async (id: string) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus bangsal ini? Bangsal hanya bisa dihapus jika tidak ada riwayat pasien.")) return;
+  const confirmDeleteWard = (id: string, name: string) => {
+    setDeleteId(id);
+    setDeleteName(name);
+  };
+
+  const handleDeleteWard = async () => {
+    if (!deleteId) return;
+    setDeleteLoading(true);
 
     try {
-      const res = await fetch(`/api/wards/${id}`, {
+      const res = await fetch(`/api/wards/${deleteId}`, {
         method: "DELETE"
       });
 
@@ -157,9 +183,13 @@ export default function WardsManagementClient() {
         throw new Error(data.message || "Gagal menghapus bangsal");
       }
 
+      showToast("Bangsal berhasil dihapus", "success");
       fetchWards();
+      setDeleteId(null);
     } catch (err: any) {
-      alert(err.message);
+      showToast(err.message || "Gagal menghapus bangsal", "error");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -275,7 +305,7 @@ export default function WardsManagementClient() {
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDeleteWard(ward.id)}
+                        onClick={() => confirmDeleteWard(ward.id, ward.nama_bangsal)}
                         className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
                         title="Hapus Bangsal"
                       >
@@ -489,6 +519,24 @@ export default function WardsManagementClient() {
           </div>
         </div>
       )}
+      {/* Delete Confirmation Modal */}
+      <DeleteConfirmModal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDeleteWard}
+        title="Hapus Data Bangsal"
+        itemName={deleteName}
+        message="Apakah Anda yakin ingin menghapus bangsal ini? Bangsal hanya bisa dihapus jika tidak ada pasien atau riwayat pasien di dalamnya. Tindakan ini tidak dapat dibatalkan."
+        isLoading={deleteLoading}
+      />
+
+      {/* Toast Notification */}
+      <Toast
+        show={toast.show}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast((prev) => ({ ...prev, show: false }))}
+      />
     </div>
   );
 }
