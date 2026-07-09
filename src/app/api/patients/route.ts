@@ -1,6 +1,30 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 
+// Helper: Find first available bed in a ward
+async function findAvailableBed(wardId: string) {
+  const rooms = await db.room.findMany({
+    where: { id_bangsal: wardId },
+    include: {
+      patients: {
+        where: { status: "Dirawat" },
+        select: { no_bed: true },
+      },
+    },
+    orderBy: { nama_kamar: "asc" },
+  });
+
+  for (const room of rooms) {
+    const occupiedBeds = new Set(room.patients.map(p => p.no_bed));
+    for (let bed = 1; bed <= room.kapasitas_bed; bed++) {
+      if (!occupiedBeds.has(bed)) {
+        return { id_kamar: room.id, no_bed: bed };
+      }
+    }
+  }
+  return null; // No available bed
+}
+
 // GET /api/patients - Get/search patients
 export const GET = auth(async (req) => {
   if (!req.auth || !req.auth.user) {
@@ -11,9 +35,8 @@ export const GET = auth(async (req) => {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search") || "";
     const wardId = searchParams.get("wardId") || "";
-    const status = searchParams.get("status") || ""; // "Dirawat" or "Keluar"
+    const status = searchParams.get("status") || "";
 
-    // Construct filters
     const where: any = {};
     
     if (search) {
@@ -36,6 +59,7 @@ export const GET = auth(async (req) => {
       orderBy: { tanggal_masuk: "desc" },
       include: {
         ward: { select: { nama_bangsal: true, kelas: true } },
+        room: { select: { nama_kamar: true, kapasitas_bed: true } },
         createdBy: { select: { username: true } },
         updatedBy: { select: { username: true } }
       }
@@ -47,44 +71,57 @@ export const GET = auth(async (req) => {
   }
 }) as any;
 
-// POST /api/patients - Create a new patient
+// POST /api/patients - Create a new patient (admin only)
 export const POST = auth(async (req) => {
   if (!req.auth || !req.auth.user) {
     return Response.json({ message: "Unauthorized" }, { status: 401 });
   }
+  const role = (req.auth.user as any).role;
+  if (role !== "admin") {
+    return Response.json({ message: "Akses ditolak. Hanya admin yang dapat menambah pasien." }, { status: 403 });
+  }
 
   try {
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, tipe_kamar, umur, tanggal_lahir, diagnosa, cara_bayar } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, umur, tanggal_lahir, diagnosa, cara_bayar, id_kamar, no_bed, jenis_kelamin } = body;
 
     if (!nama || !no_rm || !id_bangsal || !tanggal_masuk) {
       return Response.json({ message: "Missing required fields" }, { status: 400 });
     }
 
     const userId = (req.auth.user as any).id;
+    const isNewPatientActive = !tanggal_keluar;
 
-    // Check if ward has empty bed before admitting
-    const ward = await db.ward.findUnique({
-      where: { id: id_bangsal },
-      include: {
-        _count: {
-          select: {
-            patients: {
-              where: { status: "Dirawat" }
-            }
-          }
-        }
+    let assignedRoom = id_kamar || null;
+    let assignedBed = no_bed ? parseInt(no_bed) : null;
+
+    // Auto-assign bed if patient is active and no specific room/bed provided
+    if (isNewPatientActive && !assignedRoom) {
+      const available = await findAvailableBed(id_bangsal);
+      if (!available) {
+        const ward = await db.ward.findUnique({ where: { id: id_bangsal } });
+        return Response.json({ message: `Bangsal ${ward?.nama_bangsal || ''} sudah penuh! Tidak ada bed kosong.` }, { status: 400 });
       }
-    });
-
-    if (!ward) {
-      return Response.json({ message: "Bangsal tidak ditemukan" }, { status: 404 });
+      assignedRoom = available.id_kamar;
+      assignedBed = available.no_bed;
     }
 
-    // Only check capacity if patient is being admitted ("Dirawat")
-    const isNewPatientActive = !tanggal_keluar;
-    if (isNewPatientActive && ward._count.patients >= ward.jumlah_tempat_tidur) {
-      return Response.json({ message: `Bangsal ${ward.nama_bangsal} sudah penuh! Kapasitas bed: ${ward.jumlah_tempat_tidur}` }, { status: 400 });
+    // Validate specific bed assignment if provided
+    if (isNewPatientActive && assignedRoom && assignedBed) {
+      const room = await db.room.findUnique({ where: { id: assignedRoom } });
+      if (!room) {
+        return Response.json({ message: "Kamar tidak ditemukan" }, { status: 404 });
+      }
+      if (assignedBed > room.kapasitas_bed || assignedBed < 1) {
+        return Response.json({ message: `Nomor bed tidak valid. Kamar ini hanya memiliki ${room.kapasitas_bed} bed.` }, { status: 400 });
+      }
+      // Check if bed is already occupied
+      const existing = await db.patient.findFirst({
+        where: { id_kamar: assignedRoom, no_bed: assignedBed, status: "Dirawat" },
+      });
+      if (existing) {
+        return Response.json({ message: `Bed ${assignedBed} di ${room.nama_kamar} sudah terisi oleh ${existing.nama}` }, { status: 400 });
+      }
     }
 
     const patientStatus = tanggal_keluar ? "Keluar" : "Dirawat";
@@ -94,15 +131,17 @@ export const POST = auth(async (req) => {
         nama,
         no_rm,
         id_bangsal,
+        id_kamar: patientStatus === "Dirawat" ? assignedRoom : null,
+        no_bed: patientStatus === "Dirawat" ? assignedBed : null,
         tanggal_masuk: new Date(tanggal_masuk),
         tanggal_keluar: tanggal_keluar ? new Date(tanggal_keluar) : null,
         status: patientStatus,
         dokter_dpjp: dokter_dpjp || null,
-        tipe_kamar: tipe_kamar || "Deluxe",
         umur: (umur !== undefined && umur !== null && umur !== "") ? parseInt(umur) : null,
         tanggal_lahir: tanggal_lahir ? new Date(tanggal_lahir) : null,
         diagnosa: diagnosa || null,
         cara_bayar: cara_bayar || null,
+        jenis_kelamin: jenis_kelamin || null,
         createdById: userId,
         updatedById: userId,
       },

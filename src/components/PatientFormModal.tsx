@@ -9,21 +9,41 @@ import {
   Building2,
   Calendar,
   Stethoscope,
-  CreditCard,
-  BedDouble,
   Loader2,
   AlertCircle,
   UserPlus,
   Pencil,
   Clock,
   ChevronRight,
+  Bed,
+  Users,
 } from "lucide-react";
 
 interface Ward {
   id: string;
   nama_bangsal: string;
   kelas: string;
+  gedung?: string;
   status_aktif: boolean;
+}
+
+interface SubRoom {
+  id: string;
+  nama_sub: string;
+  kapasitas_bed: number;
+}
+
+interface RoomPatient {
+  no_bed: number | null;
+  status: string;
+}
+
+interface Room {
+  id: string;
+  nama_kamar: string;
+  kapasitas_bed: number;
+  sub_rooms: SubRoom[];
+  patients: RoomPatient[];
 }
 
 interface PatientFormModalProps {
@@ -34,6 +54,7 @@ interface PatientFormModalProps {
   formLoading: boolean;
   formError: string;
   wards: Ward[];
+  rooms?: Room[];
 
   // Field values
   formNama: string; setFormNama: (v: string) => void;
@@ -46,7 +67,9 @@ interface PatientFormModalProps {
   formDiagnosa: string; setFormDiagnosa: (v: string) => void;
   formCaraBayar: string; setFormCaraBayar: (v: string) => void;
   formDokterDpjp: string; setFormDokterDpjp: (v: string) => void;
-  formTipeKamar: string; setFormTipeKamar: (v: string) => void;
+  formJenisKelamin: string; setFormJenisKelamin: (v: string) => void;
+  formIdKamar?: string; setFormIdKamar?: (v: string) => void;
+  formNoBed?: string; setFormNoBed?: (v: string) => void;
   calculateAge?: (dob: string) => string;
 
   // Audit (edit only)
@@ -76,14 +99,38 @@ function FieldWrapper({ icon, children }: { icon: React.ReactNode; children: Rea
 const inputCls = "w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 transition placeholder:text-slate-300";
 const selectCls = "w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 transition appearance-none cursor-pointer";
 
+// Helper: build bed list with sub info
+function getAvailableBeds(room: Room, currentBed?: number) {
+  const occupied = new Set(room.patients.filter(p => p.status === "Dirawat").map(p => p.no_bed));
+  const hasSubs = room.sub_rooms && room.sub_rooms.length > 0;
+  const bedList: { bedNum: number; subNama: string | null }[] = [];
+
+  if (hasSubs) {
+    let offset = 0;
+    for (const sub of room.sub_rooms) {
+      for (let i = 1; i <= sub.kapasitas_bed; i++) {
+        bedList.push({ bedNum: offset + i, subNama: sub.nama_sub });
+      }
+      offset += sub.kapasitas_bed;
+    }
+  } else {
+    for (let i = 1; i <= room.kapasitas_bed; i++) {
+      bedList.push({ bedNum: i, subNama: null });
+    }
+  }
+
+  let available = bedList.filter(b => !occupied.has(b.bedNum));
+  if (currentBed && !available.find(b => b.bedNum === currentBed)) {
+    const existing = bedList.find(b => b.bedNum === currentBed);
+    if (existing) available.push(existing);
+    available.sort((a, b) => a.bedNum - b.bedNum);
+  }
+  return available;
+}
+
 export function PatientFormModal({
-  mode,
-  isOpen,
-  onClose,
-  onSubmit,
-  formLoading,
-  formError,
-  wards,
+  mode, isOpen, onClose, onSubmit, formLoading, formError,
+  wards, rooms,
   formNama, setFormNama,
   formNoRm, setFormNoRm,
   formWardId, setFormWardId,
@@ -94,10 +141,10 @@ export function PatientFormModal({
   formDiagnosa, setFormDiagnosa,
   formCaraBayar, setFormCaraBayar,
   formDokterDpjp, setFormDokterDpjp,
-  formTipeKamar, setFormTipeKamar,
-  calculateAge,
-  createdBy,
-  updatedBy,
+  formJenisKelamin, setFormJenisKelamin,
+  formIdKamar, setFormIdKamar,
+  formNoBed, setFormNoBed,
+  calculateAge, createdBy, updatedBy,
 }: PatientFormModalProps) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -105,29 +152,22 @@ export function PatientFormModal({
   if (!isOpen || !mounted) return null;
 
   const isAdd = mode === "add";
+  const selectedRoom = rooms?.find(r => r.id === formIdKamar);
+  const availableBeds = selectedRoom ? getAvailableBeds(selectedRoom, formNoBed ? parseInt(formNoBed) : undefined) : [];
 
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
-        onClick={() => { if (!formLoading) onClose(); }}
-      />
+      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => { if (!formLoading) onClose(); }} />
 
-      {/* Slide-in Panel */}
-      <div
-        className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]"
-        style={{ animation: "zoomIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)" }}
-      >
-        {/* Header Gradient */}
+      {/* Panel */}
+      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden max-h-[90vh]" style={{ animation: "zoomIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)" }}>
+        {/* Header */}
         <div className={`flex-shrink-0 px-6 py-5 ${isAdd ? "bg-gradient-to-r from-emerald-500 to-teal-500" : "bg-gradient-to-r from-teal-600 to-green-700"}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                {isAdd
-                  ? <UserPlus className="h-4.5 w-4.5 text-white" />
-                  : <Pencil className="h-4 w-4 text-white" />
-                }
+                {isAdd ? <UserPlus className="h-4 w-4 text-white" /> : <Pencil className="h-4 w-4 text-white" />}
               </div>
               <div>
                 <h3 className="font-extrabold text-sm text-white tracking-tight">
@@ -138,21 +178,16 @@ export function PatientFormModal({
                 </p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              disabled={formLoading}
-              className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white rounded-xl transition active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
+            <button onClick={onClose} disabled={formLoading} className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white rounded-xl transition active:scale-95 disabled:opacity-50 cursor-pointer">
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Scrollable Form Body */}
+        {/* Form */}
         <form onSubmit={onSubmit} className="flex-1 overflow-y-auto">
           <div className="px-6 py-5 space-y-5">
 
-            {/* Error Banner */}
             {formError && (
               <div className="p-3 bg-rose-50 text-rose-700 border border-rose-100 rounded-xl flex items-center gap-2 text-xs">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -160,91 +195,105 @@ export function PatientFormModal({
               </div>
             )}
 
-            {/* ── Section: Identitas Pasien ── */}
+            {/* ── Identitas Pasien ── */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>
-                  Identitas Pasien
-                </span>
+                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Identitas Pasien</span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
               <div className="space-y-3">
                 <div>
                   <FieldLabel>Nama Lengkap <span className="text-rose-400">*</span></FieldLabel>
                   <FieldWrapper icon={<User className="h-3.5 w-3.5" />}>
-                    <input
-                      type="text" required value={formNama}
-                      onChange={e => setFormNama(e.target.value)}
-                      placeholder="Nama Lengkap Pasien"
-                      className={inputCls}
-                    />
+                    <input type="text" required value={formNama} onChange={e => setFormNama(e.target.value)} placeholder="Nama Lengkap Pasien" className={inputCls} />
                   </FieldWrapper>
                 </div>
                 <div>
                   <FieldLabel>No. Rekam Medis <span className="text-rose-400">*</span></FieldLabel>
                   <FieldWrapper icon={<Hash className="h-3.5 w-3.5" />}>
-                    <input
-                      type="text" required value={formNoRm}
-                      onChange={e => setFormNoRm(e.target.value)}
-                      placeholder="Contoh: RM-123456"
-                      className={inputCls}
-                    />
+                    <input type="text" required value={formNoRm} onChange={e => setFormNoRm(e.target.value)} placeholder="Contoh: RM-123456" className={inputCls} />
                   </FieldWrapper>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <FieldLabel>Tanggal Lahir</FieldLabel>
                     <FieldWrapper icon={<Calendar className="h-3.5 w-3.5" />}>
-                      <input
-                        type="date" value={formTanggalLahir}
-                        onChange={e => {
-                          setFormTanggalLahir(e.target.value);
-                          if (e.target.value && calculateAge) setFormUmur(calculateAge(e.target.value));
-                        }}
-                        className={inputCls}
-                      />
+                      <input type="date" value={formTanggalLahir} onChange={e => { setFormTanggalLahir(e.target.value); if (e.target.value && calculateAge) setFormUmur(calculateAge(e.target.value)); }} className={inputCls} />
                     </FieldWrapper>
                   </div>
                   <div>
                     <FieldLabel>Umur (Tahun)</FieldLabel>
                     <FieldWrapper icon={<User className="h-3.5 w-3.5" />}>
-                      <input
-                        type="number" value={formUmur}
-                        onChange={e => setFormUmur(e.target.value)}
-                        placeholder="Otomatis / Manual"
-                        className={inputCls}
-                      />
+                      <input type="number" value={formUmur} onChange={e => setFormUmur(e.target.value)} placeholder="Otomatis / Manual" className={inputCls} />
                     </FieldWrapper>
                   </div>
+                </div>
+                <div>
+                  <FieldLabel>Jenis Kelamin</FieldLabel>
+                  <FieldWrapper icon={<Users className="h-3.5 w-3.5" />}>
+                    <select value={formJenisKelamin} onChange={e => setFormJenisKelamin(e.target.value)} className={selectCls}>
+                      <option value="">Pilih Jenis Kelamin</option>
+                      <option value="Laki-laki">Laki-laki</option>
+                      <option value="Perempuan">Perempuan</option>
+                    </select>
+                  </FieldWrapper>
                 </div>
               </div>
             </div>
 
-            {/* ── Section: Informasi Rawat Inap ── */}
+            {/* ── Informasi Rawat Inap ── */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>
-                  Informasi Rawat Inap
-                </span>
+                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Informasi Rawat Inap</span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
               <div className="space-y-3">
-                {/* Bangsal (only if setFormWardId is provided) */}
+                {/* Bangsal */}
                 {setFormWardId && formWardId !== undefined && (
                   <div>
                     <FieldLabel>Bangsal Penempatan <span className="text-rose-400">*</span></FieldLabel>
                     <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
-                      <select
-                        required value={formWardId}
-                        onChange={e => setFormWardId!(e.target.value)}
-                        className={selectCls}
-                      >
+                      <select required value={formWardId} onChange={e => { setFormWardId!(e.target.value); if (setFormIdKamar) setFormIdKamar(""); if (setFormNoBed) setFormNoBed(""); }} className={selectCls}>
                         <option value="" disabled>Pilih Bangsal</option>
                         {wards.filter(w => isAdd ? w.status_aktif : true).map(w => (
-                          <option key={w.id} value={w.id}>{w.nama_bangsal} ({w.kelas})</option>
+                          <option key={w.id} value={w.id}>[{w.gedung || "Gedung 1"}] {w.nama_bangsal}</option>
                         ))}
                       </select>
                     </FieldWrapper>
+                  </div>
+                )}
+
+                {/* Kamar & Bed — tampilkan jika ada rooms */}
+                {rooms && rooms.length > 0 && setFormIdKamar && setFormNoBed && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <FieldLabel>Kamar <span className="text-slate-300 normal-case font-normal">(auto jika kosong)</span></FieldLabel>
+                      <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
+                        <select value={formIdKamar || ""} onChange={e => { setFormIdKamar(e.target.value); setFormNoBed(""); }} className={selectCls}>
+                          <option value="">Otomatis</option>
+                          {rooms.map(r => {
+                            const hasSubs = r.sub_rooms && r.sub_rooms.length > 0;
+                            const label = hasSubs
+                              ? `${r.nama_kamar} (${r.sub_rooms.map(s => `${s.nama_sub}: ${s.kapasitas_bed} TT`).join(', ')})`
+                              : `${r.nama_kamar} (${r.patients.filter(p => p.status === "Dirawat").length}/${r.kapasitas_bed} TT)`;
+                            return <option key={r.id} value={r.id}>{label}</option>;
+                          })}
+                        </select>
+                      </FieldWrapper>
+                    </div>
+                    <div>
+                      <FieldLabel>No. Bed <span className="text-slate-300 normal-case font-normal">(auto jika kosong)</span></FieldLabel>
+                      <FieldWrapper icon={<Bed className="h-3.5 w-3.5" />}>
+                        <select value={formNoBed || ""} onChange={e => setFormNoBed(e.target.value)} disabled={!formIdKamar} className={`${selectCls} disabled:opacity-50`}>
+                          <option value="">Otomatis</option>
+                          {availableBeds.map(b => (
+                            <option key={b.bedNum} value={b.bedNum}>
+                              Bed {b.bedNum}{b.subNama ? ` — ${b.subNama}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </FieldWrapper>
+                    </div>
                   </div>
                 )}
 
@@ -252,21 +301,13 @@ export function PatientFormModal({
                   <div>
                     <FieldLabel>Tanggal Masuk <span className="text-rose-400">*</span></FieldLabel>
                     <FieldWrapper icon={<Calendar className="h-3.5 w-3.5" />}>
-                      <input
-                        type="date" required value={formTanggalMasuk}
-                        onChange={e => setFormTanggalMasuk(e.target.value)}
-                        className={inputCls}
-                      />
+                      <input type="date" required value={formTanggalMasuk} onChange={e => setFormTanggalMasuk(e.target.value)} className={inputCls} />
                     </FieldWrapper>
                   </div>
                   <div>
                     <FieldLabel>Tanggal Keluar</FieldLabel>
                     <FieldWrapper icon={<Calendar className="h-3.5 w-3.5" />}>
-                      <input
-                        type="date" value={formTanggalKeluar}
-                        onChange={e => setFormTanggalKeluar(e.target.value)}
-                        className={inputCls}
-                      />
+                      <input type="date" value={formTanggalKeluar} onChange={e => setFormTanggalKeluar(e.target.value)} className={inputCls} />
                     </FieldWrapper>
                   </div>
                 </div>
@@ -274,90 +315,45 @@ export function PatientFormModal({
                 <div>
                   <FieldLabel>Diagnosa Masuk</FieldLabel>
                   <FieldWrapper icon={<Stethoscope className="h-3.5 w-3.5" />}>
-                    <input
-                      type="text" value={formDiagnosa}
-                      onChange={e => setFormDiagnosa(e.target.value)}
-                      placeholder="Contoh: Dyspepsia, GEA, Febris"
-                      className={inputCls}
-                    />
+                    <input type="text" value={formDiagnosa} onChange={e => setFormDiagnosa(e.target.value)} placeholder="Contoh: Dyspepsia, GEA, Febris" className={inputCls} />
                   </FieldWrapper>
                 </div>
 
                 <div>
                   <FieldLabel>Dokter DPJP</FieldLabel>
                   <FieldWrapper icon={<User className="h-3.5 w-3.5" />}>
-                    <input
-                      type="text" value={formDokterDpjp}
-                      onChange={e => setFormDokterDpjp(e.target.value)}
-                      placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
-                      className={inputCls}
-                    />
+                    <input type="text" value={formDokterDpjp} onChange={e => setFormDokterDpjp(e.target.value)} placeholder="Contoh: Dr. Ahmad Yani, Sp.PD" className={inputCls} />
                   </FieldWrapper>
                 </div>
               </div>
             </div>
 
-            {/* ── Section: Tipe & Pembayaran ── */}
+            {/* ── Pembayaran ── */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>
-                  Tipe & Pembayaran
-                </span>
+                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Pembayaran</span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
-              <div className="space-y-3">
-                {/* Cara Bayar — pill selector */}
-                <div>
-                  <FieldLabel>Cara Bayar <span className="text-rose-400">*</span></FieldLabel>
-                  <div className="flex gap-2">
-                    {[
-                      { val: "BPJS", label: "BPJS", color: "blue" },
-                      { val: "Asuransi", label: "Asuransi", color: "purple" },
-                      { val: "Umum", label: "Umum", color: "slate" },
-                    ].map(opt => (
-                      <button
-                        key={opt.val} type="button"
-                        onClick={() => setFormCaraBayar(opt.val)}
-                        className={`flex-1 py-2 px-2 rounded-xl text-[10px] font-bold border transition active:scale-95 cursor-pointer ${
-                          formCaraBayar === opt.val
-                            ? opt.color === "blue"
-                              ? "bg-blue-500 text-white border-blue-500 shadow-md shadow-blue-500/25"
-                              : opt.color === "purple"
-                                ? "bg-purple-500 text-white border-purple-500 shadow-md shadow-purple-500/25"
-                                : "bg-slate-700 text-white border-slate-700 shadow-md shadow-slate-500/25"
-                            : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Tipe Kamar — pill selector */}
-                <div>
-                  <FieldLabel>Tipe Kamar <span className="text-rose-400">*</span></FieldLabel>
-                  <div className="flex gap-2">
-                    {[
-                      { val: "Suite", label: "Suite Room" },
-                      { val: "Executive", label: "Executive" },
-                      { val: "Deluxe", label: "Deluxe / VIP" },
-                    ].map(opt => (
-                      <button
-                        key={opt.val} type="button"
-                        onClick={() => setFormTipeKamar(opt.val)}
-                        className={`flex-1 py-2 px-2 rounded-xl text-[10px] font-bold border transition active:scale-95 cursor-pointer ${
-                          formTipeKamar === opt.val
-                            ? isAdd
-                              ? "bg-emerald-500 text-white border-emerald-500 shadow-md shadow-emerald-500/25"
-                              : "bg-teal-600 text-white border-teal-600 shadow-md shadow-teal-600/25"
-                            : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
+              <div>
+                <FieldLabel>Cara Bayar <span className="text-rose-400">*</span></FieldLabel>
+                <div className="flex gap-2">
+                  {[
+                    { val: "BPJS", label: "BPJS", color: "blue" },
+                    { val: "Asuransi", label: "Asuransi", color: "purple" },
+                    { val: "Umum", label: "Umum", color: "slate" },
+                  ].map(opt => (
+                    <button key={opt.val} type="button" onClick={() => setFormCaraBayar(opt.val)}
+                      className={`flex-1 py-2 px-2 rounded-xl text-[10px] font-bold border transition active:scale-95 cursor-pointer ${
+                        formCaraBayar === opt.val
+                          ? opt.color === "blue" ? "bg-blue-500 text-white border-blue-500 shadow-md shadow-blue-500/25"
+                          : opt.color === "purple" ? "bg-purple-500 text-white border-purple-500 shadow-md shadow-purple-500/25"
+                          : "bg-slate-700 text-white border-slate-700 shadow-md shadow-slate-500/25"
+                          : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -374,25 +370,12 @@ export function PatientFormModal({
             )}
           </div>
 
-          {/* Sticky Footer */}
+          {/* Footer */}
           <div className="sticky bottom-0 flex-shrink-0 px-6 py-4 bg-white border-t border-slate-100 flex gap-3">
-            <button
-              type="button"
-              disabled={formLoading}
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer"
-            >
+            <button type="button" disabled={formLoading} onClick={onClose} className="flex-1 py-2.5 px-4 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-bold transition active:scale-95 disabled:opacity-50 cursor-pointer">
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={formLoading}
-              className={`flex-1 py-2.5 px-4 text-white rounded-xl text-xs font-bold shadow-lg transition active:scale-95 disabled:opacity-80 flex items-center justify-center gap-2 cursor-pointer ${
-                isAdd
-                  ? "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-500/25"
-                  : "bg-gradient-to-r from-teal-600 to-green-700 hover:from-teal-700 hover:to-green-800 shadow-teal-600/25"
-              }`}
-            >
+            <button type="submit" disabled={formLoading} className={`flex-1 py-2.5 px-4 text-white rounded-xl text-xs font-bold shadow-lg transition active:scale-95 disabled:opacity-80 flex items-center justify-center gap-2 cursor-pointer ${isAdd ? "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-500/25" : "bg-gradient-to-r from-teal-600 to-green-700 hover:from-teal-700 hover:to-green-800 shadow-teal-600/25"}`}>
               {formLoading
                 ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /><span>Menyimpan...</span></>
                 : <><span>{isAdd ? "Simpan Pasien" : "Simpan Perubahan"}</span><ChevronRight className="h-3.5 w-3.5" /></>

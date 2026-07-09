@@ -1,22 +1,11 @@
-datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
-}
-
 generator client {
   provider = "prisma-client-js"
 }
 
-enum Role {
-  admin
-  perawat
-}
-
-enum TipeKamar {
-  Suite
-  Executive
-  Deluxe
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
@@ -24,51 +13,83 @@ model User {
   username        String    @unique
   password        String
   role            Role
-  createdWards    Ward[]    @relation("WardCreatedBy")
-  updatedWards    Ward[]    @relation("WardUpdatedBy")
   createdPatients Patient[] @relation("PatientCreatedBy")
   updatedPatients Patient[] @relation("PatientUpdatedBy")
+  createdWards    Ward[]    @relation("WardCreatedBy")
+  updatedWards    Ward[]    @relation("WardUpdatedBy")
 }
 
 model Ward {
-  id                 String    @id @default(uuid())
-  nama_bangsal       String    @unique
+  id                  String      @id @default(uuid())
+  nama_bangsal        String
   jumlah_tempat_tidur Int
-  kelas              String
-  status_aktif       Boolean   @default(true)
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-  
-  createdById        String
-  createdBy          User      @relation("WardCreatedBy", fields: [createdById], references: [id])
-  updatedById        String
-  updatedBy          User      @relation("WardUpdatedBy", fields: [updatedById], references: [id])
+  kelas               String
+  status_aktif        Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  createdById         String
+  updatedById         String
+  gedung              String      @default("Gedung 1")
+  indicators          Indicator[]
+  patients            Patient[]
+  rooms               Room[]
+  createdBy           User        @relation("WardCreatedBy", fields: [createdById], references: [id])
+  updatedBy           User        @relation("WardUpdatedBy", fields: [updatedById], references: [id])
 
-  patients           Patient[]
-  indicators         Indicator[]
+  @@unique([nama_bangsal, gedung])
+}
+
+model Room {
+  id            String    @id @default(uuid())
+  id_bangsal    String
+  nama_kamar    String
+  kapasitas_bed Int
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  // Sub-bagian dalam 1 kamar fisik, contoh: "Ventilator" / "Non Ventilator"
+  // Jika null, kamar tidak punya sub-bagian
+  sub_rooms     SubRoom[]
+  ward          Ward      @relation(fields: [id_bangsal], references: [id], onDelete: Cascade)
+  patients      Patient[] @relation("PatientRoom")
+
+  @@unique([id_bangsal, nama_kamar])
+}
+
+model SubRoom {
+  id            String   @id @default(uuid())
+  id_kamar      String
+  nama_sub      String   // "Ventilator", "Non Ventilator", "Incubator", "BOX", dll
+  kapasitas_bed Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  room          Room     @relation(fields: [id_kamar], references: [id], onDelete: Cascade)
+
+  @@unique([id_kamar, nama_sub])
 }
 
 model Patient {
   id             String    @id @default(uuid())
   nama           String
   no_rm          String    @unique
-  id_bangsal     String
-  ward           Ward      @relation(fields: [id_bangsal], references: [id])
+  id_bangsal     String?
+  id_kamar       String?
+  no_bed         Int?
   tanggal_masuk  DateTime
   tanggal_keluar DateTime?
-  status         String    // "Dirawat" atau "Keluar"
-  dokter_dpjp    String?   // Dokter Penanggung Jawab Pelayanan
-  tipe_kamar     TipeKamar @default(Deluxe) // Suite, Executive, Deluxe
-  umur           Int?
-  tanggal_lahir  DateTime?
-  diagnosa       String?
-  cara_bayar     String?
+  status         String
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
-
   createdById    String
-  createdBy      User      @relation("PatientCreatedBy", fields: [createdById], references: [id])
   updatedById    String
+  dokter_dpjp    String?
+  cara_bayar     String?
+  diagnosa       String?
+  tanggal_lahir  DateTime?
+  umur           Int?
+  jenis_kelamin  String?
+  createdBy      User      @relation("PatientCreatedBy", fields: [createdById], references: [id])
+  ward           Ward?     @relation(fields: [id_bangsal], references: [id], onDelete: SetNull)
+  room           Room?     @relation("PatientRoom", fields: [id_kamar], references: [id], onDelete: SetNull)
   updatedBy      User      @relation("PatientUpdatedBy", fields: [updatedById], references: [id])
 }
 
@@ -76,14 +97,19 @@ model Indicator {
   id         String   @id @default(uuid())
   bulan      Int
   tahun      Int
-  id_bangsal String?  // null jika Total RS
-  ward       Ward?    @relation(fields: [id_bangsal], references: [id])
+  id_bangsal String?
   BOR        Float
   ALOS       Float
   LOS        Float
   TOI        Float
   BTO        Float
   updatedAt  DateTime @updatedAt
+  ward       Ward?    @relation(fields: [id_bangsal], references: [id], onDelete: Cascade)
 
   @@unique([bulan, tahun, id_bangsal])
+}
+
+enum Role {
+  admin
+  perawat
 }

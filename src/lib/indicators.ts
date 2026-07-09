@@ -68,6 +68,27 @@ export async function calculateIndicators(month: number, year: number) {
     where: { status_aktif: true },
   });
 
+  // Hapus stale indicators — ward UUID berubah setelah seed ulang
+  // Hapus semua indicator bulan/tahun ini yang id_bangsal-nya tidak ada di wards aktif
+  const activeWardIds = wards.map(w => w.id);
+  if (activeWardIds.length > 0) {
+    await db.indicator.deleteMany({
+      where: {
+        bulan: month,
+        tahun: year,
+        AND: [
+          { id_bangsal: { not: null } },
+          { id_bangsal: { notIn: activeWardIds } },
+        ],
+      },
+    });
+  } else {
+    // Kalau tidak ada ward aktif, hapus semua indicator untuk bulan/tahun ini
+    await db.indicator.deleteMany({
+      where: { bulan: month, tahun: year, id_bangsal: { not: null } },
+    });
+  }
+
   // 2. Fetch all patients who have overlap with this month
   const patients = await db.patient.findMany({
     where: {

@@ -12,7 +12,10 @@ import {
   FileSpreadsheet,
   FileText,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown as ArrowDownIcon
 } from "lucide-react";
 import {
   BarChart,
@@ -69,6 +72,7 @@ interface ActiveWardInfo {
   nama_bangsal: string;
   jumlah_tempat_tidur: number;
   kelas: string;
+  gedung: string;
   status_aktif: boolean;
   _count: {
     patients: number;
@@ -84,6 +88,9 @@ export default function DashboardClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [wardSort, setWardSort] = useState<"desc" | "asc">("desc");
+  const [wardGedungFilter, setWardGedungFilter] = useState<string>("Semua");
+  const [trendPeriod, setTrendPeriod] = useState<"week" | "month" | "year">("week");
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
@@ -93,7 +100,7 @@ export default function DashboardClient() {
 
   useEffect(() => {
     fetchReport();
-  }, [month, year]);
+  }, [month, year, trendPeriod]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function fetchActiveWards() {
     try {
@@ -111,7 +118,7 @@ export default function DashboardClient() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/indicators?month=${month}&year=${year}${recalculate ? "&recalculate=true" : ""}`);
+      const res = await fetch(`/api/indicators?month=${month}&year=${year}&trendPeriod=${trendPeriod}${recalculate ? "&recalculate=true" : ""}`);
       if (!res.ok) {
         throw new Error("Gagal memuat data indikator");
       }
@@ -444,15 +451,29 @@ export default function DashboardClient() {
         <div className="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col justify-between">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">
-              Tren Hunian 7 Hari Terakhir
+              Tren Hunian{" "}
+              <span className="text-emerald-600">
+                {trendPeriod === "week" ? "7 Hari Terakhir" : trendPeriod === "month" ? "12 Bulan Terakhir" : "5 Tahun Terakhir"}
+              </span>
             </h2>
             <div className="flex bg-slate-50 p-1 rounded-xl border border-slate-200/60">
-              <button className="px-3 py-1 bg-white shadow-sm border border-slate-200/40 text-[10px] font-bold text-emerald-700 rounded-lg focus:outline-none">
-                Minggu
-              </button>
-              <button className="px-3 py-1 text-slate-400 text-[10px] font-bold rounded-lg focus:outline-none hover:text-slate-600 transition-colors">
-                Bulan
-              </button>
+              {([
+                { val: "week",  label: "Minggu" },
+                { val: "month", label: "Bulan"  },
+                { val: "year",  label: "Tahun"  },
+              ] as const).map(opt => (
+                <button
+                  key={opt.val}
+                  onClick={() => setTrendPeriod(opt.val)}
+                  className={`px-3 py-1 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                    trendPeriod === opt.val
+                      ? "bg-white shadow-sm border border-slate-200/40 text-emerald-700"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -490,53 +511,102 @@ export default function DashboardClient() {
 
         {/* Right Side: Wards occupancy list */}
         <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col">
-          <div className="flex justify-between items-center mb-6">
+          <div className="flex justify-between items-center mb-3">
             <h2 className="text-sm sm:text-base font-extrabold text-slate-800 tracking-tight">
               Hunian Per Bangsal
             </h2>
-            <Building2 className="h-5 w-5 text-slate-400" />
+            <button
+              onClick={() => setWardSort(s => s === "desc" ? "asc" : "desc")}
+              title={wardSort === "desc" ? "Urutkan: Kosong di atas" : "Urutkan: Terbanyak di atas"}
+              className="p-1.5 rounded-lg hover:bg-slate-100 transition text-slate-400 hover:text-emerald-600"
+            >
+              {wardSort === "desc"
+                ? <ArrowDownIcon className="h-4 w-4" />
+                : <ArrowUp className="h-4 w-4" />
+              }
+            </button>
           </div>
 
-          <div className="flex-1 space-y-5 overflow-y-auto max-h-[300px] pr-1">
+          {/* Filter Gedung */}
+          {(() => {
+            const gedungList = ["Semua", ...Array.from(new Set(activeWards.map(w => w.gedung || "Lainnya"))).sort()];
+            return (
+              <div className="flex gap-1.5 mb-4">
+                {gedungList.map(g => (
+                  <button
+                    key={g}
+                    onClick={() => setWardGedungFilter(g)}
+                    className={`px-3 py-1 text-[10px] font-bold rounded-lg transition cursor-pointer ${
+                      wardGedungFilter === g
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+
+          <div className="flex-1 space-y-4 overflow-y-auto max-h-[300px] pr-1">
             {activeWards.length === 0 && (
               <div className="text-center text-slate-400 text-xs py-8">
                 Belum ada data bangsal aktif
               </div>
             )}
-            {activeWards.map((ward) => {
-              const activeCount = ward._count.patients;
-              const totalBeds = ward.jumlah_tempat_tidur;
-              const occupancyRate = totalBeds > 0 ? (activeCount / totalBeds) * 100 : 0;
-              const availableBeds = totalBeds - activeCount;
+            {(() => {
+              const filtered = wardGedungFilter === "Semua"
+                ? activeWards
+                : activeWards.filter(w => (w.gedung || "Lainnya") === wardGedungFilter);
 
-              return (
-                <div key={ward.id} className="group space-y-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <Link
-                      href={`/dashboard/wards/${ward.id}`}
-                      className="font-bold text-slate-700 group-hover:text-emerald-600 transition-colors"
-                    >
-                      {ward.nama_bangsal} <span className="text-[10px] font-normal text-slate-400">({ward.kelas})</span>
-                    </Link>
-                    <span className={`font-semibold ${getBORTextColor(occupancyRate)}`}>
-                      {occupancyRate.toFixed(0)}%
-                    </span>
-                  </div>
+              const sorted = [...filtered].sort((a, b) => {
+                const rateA = a.jumlah_tempat_tidur > 0 ? a._count.patients / a.jumlah_tempat_tidur : 0;
+                const rateB = b.jumlah_tempat_tidur > 0 ? b._count.patients / b.jumlah_tempat_tidur : 0;
+                return wardSort === "desc" ? rateB - rateA : rateA - rateB;
+              });
 
-                  <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full ${getBORProgressColor(occupancyRate)}`}
-                      style={{ width: `${Math.min(100, occupancyRate)}%` }}
-                    ></div>
-                  </div>
-
-                  <div className="flex justify-between items-center text-[10px] text-slate-400 font-medium">
-                    <span>{activeCount}/{totalBeds} Bed Terisi</span>
-                    <span>{availableBeds} Tersedia</span>
-                  </div>
+              if (sorted.length === 0) return (
+                <div className="text-center text-slate-400 text-xs py-8">
+                  Tidak ada bangsal di {wardGedungFilter}
                 </div>
               );
-            })}
+
+              return sorted.map((ward) => {
+                const activeCount = ward._count.patients;
+                const totalBeds = ward.jumlah_tempat_tidur;
+                const occupancyRate = totalBeds > 0 ? (activeCount / totalBeds) * 100 : 0;
+                const availableBeds = totalBeds - activeCount;
+
+                return (
+                  <div key={ward.id} className="group space-y-2">
+                    <div className="flex justify-between items-center text-xs">
+                      <Link
+                        href={`/dashboard/wards/${ward.id}`}
+                        className="font-bold text-slate-700 group-hover:text-emerald-600 transition-colors truncate max-w-[70%]"
+                      >
+                        {ward.nama_bangsal}
+                      </Link>
+                      <span className={`font-semibold shrink-0 ${getBORTextColor(occupancyRate)}`}>
+                        {occupancyRate.toFixed(0)}%
+                      </span>
+                    </div>
+
+                    <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${getBORProgressColor(occupancyRate)}`}
+                        style={{ width: `${Math.min(100, occupancyRate)}%` }}
+                      />
+                    </div>
+
+                    <div className="flex justify-between items-center text-[10px] text-slate-400 font-medium">
+                      <span>{activeCount}/{totalBeds} Bed Terisi</span>
+                      <span>{availableBeds} Tersedia</span>
+                    </div>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </div>
       </div>

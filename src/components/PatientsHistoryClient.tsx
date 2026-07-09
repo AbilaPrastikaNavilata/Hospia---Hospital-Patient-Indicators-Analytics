@@ -32,11 +32,12 @@ interface Patient {
   nama: string;
   no_rm: string;
   id_bangsal: string;
+  id_kamar?: string | null;
+  no_bed?: number | null;
   tanggal_masuk: string;
   tanggal_keluar: string | null;
   status: string;
   dokter_dpjp: string | null;
-  tipe_kamar: string;
   umur?: number | null;
   tanggal_lahir?: string | null;
   diagnosa?: string | null;
@@ -45,6 +46,9 @@ interface Patient {
     nama_bangsal: string;
     kelas: string;
   };
+  room?: {
+    nama_kamar: string;
+  } | null;
   createdBy?: { username: string };
   updatedBy?: { username: string };
 }
@@ -53,12 +57,14 @@ interface Ward {
   id: string;
   nama_bangsal: string;
   kelas: string;
+  gedung?: string;
   status_aktif: boolean;
 }
 
 export default function PatientsHistoryClient() {
   const router = useRouter();
   const { data: session } = useSession();
+  const isAdmin = (session?.user as any)?.role === "admin";
   const [patients, setPatients] = useState<Patient[]>([]);
   const [wards, setWards] = useState<Ward[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,7 +103,6 @@ export default function PatientsHistoryClient() {
   const [formTanggalMasuk, setFormTanggalMasuk] = useState("");
   const [formTanggalKeluar, setFormTanggalKeluar] = useState("");
   const [formDokterDpjp, setFormDokterDpjp] = useState("");
-  const [formTipeKamar, setFormTipeKamar] = useState("Deluxe");
   const [formUmur, setFormUmur] = useState("");
   const [formTanggalLahir, setFormTanggalLahir] = useState("");
   const [formDiagnosa, setFormDiagnosa] = useState("");
@@ -152,7 +157,6 @@ export default function PatientsHistoryClient() {
     setFormTanggalMasuk(new Date(p.tanggal_masuk).toISOString().split("T")[0]);
     setFormTanggalKeluar(p.tanggal_keluar ? new Date(p.tanggal_keluar).toISOString().split("T")[0] : "");
     setFormDokterDpjp(p.dokter_dpjp || "");
-    setFormTipeKamar(p.tipe_kamar || "Deluxe");
     setFormUmur(p.umur ? p.umur.toString() : "");
     setFormTanggalLahir(p.tanggal_lahir ? new Date(p.tanggal_lahir).toISOString().split("T")[0] : "");
     setFormDiagnosa(p.diagnosa || "");
@@ -178,7 +182,6 @@ export default function PatientsHistoryClient() {
           tanggal_masuk: formTanggalMasuk,
           tanggal_keluar: formTanggalKeluar || null,
           dokter_dpjp: formDokterDpjp || null,
-          tipe_kamar: formTipeKamar,
           umur: formUmur ? parseInt(formUmur) : null,
           tanggal_lahir: formTanggalLahir || null,
           diagnosa: formDiagnosa || null,
@@ -273,7 +276,7 @@ export default function PatientsHistoryClient() {
   };
 
   const handleExportExcel = () => {
-    const headers = ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Bangsal", "Kelas", "Tipe Kamar", "Tanggal Masuk", "Tanggal Keluar", "Dokter DPJP"];
+    const headers = ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Bangsal", "No. Kamar", "Tanggal Masuk", "Tanggal Keluar", "Dokter DPJP"];
     const rows = filteredPatients.map(p => [
       p.no_rm,
       p.nama,
@@ -282,8 +285,7 @@ export default function PatientsHistoryClient() {
       p.diagnosa || "-",
       p.cara_bayar || "-",
       p.ward?.nama_bangsal || "-",
-      p.ward?.kelas || "-",
-      p.tipe_kamar,
+      p.room ? `${p.room.nama_kamar}${p.no_bed ? ` Bed ${p.no_bed}` : ""}` : "-",
       new Date(p.tanggal_masuk).toLocaleDateString("id-ID"),
       p.tanggal_keluar ? new Date(p.tanggal_keluar).toLocaleDateString("id-ID") : "-",
       p.dokter_dpjp || "-"
@@ -381,7 +383,7 @@ export default function PatientsHistoryClient() {
             <option value="">Semua Bangsal</option>
             {wards.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.nama_bangsal} ({w.kelas})
+                [{w.gedung || "Gedung 1"}] {w.nama_bangsal} ({w.kelas})
               </option>
             ))}
           </select>
@@ -414,7 +416,7 @@ export default function PatientsHistoryClient() {
                   <th className="py-3 px-5">Umur / Tgl. Lahir</th>
                   <th className="py-3 px-5">Cara Bayar</th>
                   <th className="py-3 px-5">Bangsal / Kelas</th>
-                  <th className="py-3 px-5">Tipe Kamar</th>
+                  <th className="py-3 px-5">No. Kamar</th>
                   <th className="py-3 px-5">Tgl. Masuk</th>
                   <th className="py-3 px-5">Tgl. Keluar</th>
                   <th className="py-3 px-5">Dokter DPJP</th>
@@ -470,7 +472,10 @@ export default function PatientsHistoryClient() {
                       )}
                     </td>
                     <td className="py-3.5 px-5 font-bold text-slate-700">
-                      {patient.tipe_kamar}
+                      {patient.room
+                        ? `${patient.room.nama_kamar}${patient.no_bed ? ` · Bed ${patient.no_bed}` : ""}`
+                        : <span className="text-slate-300 italic">-</span>
+                      }
                     </td>
                     <td className="py-3.5 px-5 font-semibold text-slate-500">
                       {new Date(patient.tanggal_masuk).toLocaleDateString("id-ID")}
@@ -485,17 +490,19 @@ export default function PatientsHistoryClient() {
                       <button
                         onClick={() => handleOpenEdit(patient)}
                         className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
-                        title="Edit Riwayat Pasien"
+                        title={isAdmin ? "Edit Riwayat Pasien" : "Update Tanggal Keluar"}
                       >
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
-                      <button
-                        onClick={() => confirmDeletePatient(patient.id, patient.nama)}
-                        className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
-                        title="Hapus Riwayat Pasien"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {isAdmin && (
+                        <button
+                          onClick={() => confirmDeletePatient(patient.id, patient.nama)}
+                          className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
+                          title="Hapus Riwayat Pasien"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -510,7 +517,9 @@ export default function PatientsHistoryClient() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
           <div className="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-100 overflow-hidden animate-zoomIn">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-slate-800">Edit Riwayat Pasien</h3>
+              <h3 className="font-extrabold text-sm text-slate-800">
+                {isAdmin ? "Edit Riwayat Pasien" : "Update Tanggal Keluar"}
+              </h3>
               <button onClick={() => setIsEditOpen(false)} className="text-slate-400 hover:text-slate-600 text-xs font-bold">Tutup</button>
             </div>
             
@@ -522,57 +531,20 @@ export default function PatientsHistoryClient() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Nama Pasien</label>
-                <input
-                  type="text"
-                  required
-                  value={formNama}
-                  onChange={(e) => setFormNama(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">No. Rekam Medis (RM)</label>
-                <input
-                  type="text"
-                  required
-                  value={formNoRm}
-                  onChange={(e) => setFormNoRm(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Bangsal Penempatan</label>
-                <select
-                  required
-                  value={formIdBangsal}
-                  onChange={(e) => setFormIdBangsal(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white cursor-pointer"
-                >
-                  {wards.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.nama_bangsal} ({w.kelas})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
+              {/* Perawat: hanya bisa edit tanggal keluar */}
+              {!isAdmin ? (
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Masuk</label>
-                  <input
-                    type="date"
-                    required
-                    value={formTanggalMasuk}
-                    onChange={(e) => setFormTanggalMasuk(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Keluar (Hapus agar pasien kembali Dirawat)</label>
+                  <div className="p-3 bg-sky-50 border border-sky-100 rounded-xl text-xs text-sky-700 font-medium mb-3">
+                    Sebagai perawat, Anda hanya dapat mengubah tanggal keluar pasien.
+                  </div>
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 mb-3">
+                    <p className="text-[10px] text-slate-400 font-bold uppercase mb-1">Pasien</p>
+                    <p className="font-bold text-slate-800">{selectedPatient.nama}</p>
+                    <p className="text-slate-500">{selectedPatient.no_rm}</p>
+                  </div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">
+                    Tanggal Keluar <span className="text-slate-400 normal-case font-normal">(kosongkan untuk Dirawat kembali)</span>
+                  </label>
                   <input
                     type="date"
                     value={formTanggalKeluar}
@@ -580,96 +552,64 @@ export default function PatientsHistoryClient() {
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Lahir (Opsional)</label>
-                  <input
-                    type="date"
-                    value={formTanggalLahir}
-                    onChange={(e) => {
-                      const dob = e.target.value;
-                      setFormTanggalLahir(dob);
-                      if (dob) {
-                        setFormUmur(calculateAge(dob));
-                      }
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Umur (Tahun - Opsional)</label>
-                  <input
-                    type="number"
-                    value={formUmur}
-                    onChange={(e) => setFormUmur(e.target.value)}
-                    placeholder="Contoh: 25"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Diagnosa Masuk (Opsional)</label>
-                <input
-                  type="text"
-                  value={formDiagnosa}
-                  onChange={(e) => setFormDiagnosa(e.target.value)}
-                  placeholder="Contoh: Dyspepsia, GEA, Febris"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Pembayaran / Cara Bayar</label>
-                <select
-                  required
-                  value={formCaraBayar}
-                  onChange={(e) => setFormCaraBayar(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                >
-                  <option value="BPJS">BPJS Kesehatan</option>
-                  <option value="Asuransi">Asuransi Swasta</option>
-                  <option value="Umum">Umum / Mandiri</option>
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
-                  <input
-                    type="text"
-                    value={formDokterDpjp}
-                    onChange={(e) => setFormDokterDpjp(e.target.value)}
-                    placeholder="Contoh: Dr. Ahmad Yani, Sp.PD"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tipe Kamar</label>
-                  <select
-                    required
-                    value={formTipeKamar}
-                    onChange={(e) => setFormTipeKamar(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white"
-                  >
-                    <option value="Suite">Suite Room</option>
-                    <option value="Executive">Executive</option>
-                    <option value="Deluxe">Deluxe / VIP</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Audit logs display */}
-              <div className="p-3 bg-slate-50 border border-slate-200/40 rounded-xl space-y-1.5 text-[9px] text-slate-400 font-semibold uppercase tracking-wider">
-                {selectedPatient.createdBy && (
-                  <p>Dibuat oleh: <span className="text-slate-600">{selectedPatient.createdBy.username}</span></p>
-                )}
-                {selectedPatient.updatedBy && (
-                  <p>Terakhir diupdate oleh: <span className="text-slate-600">{selectedPatient.updatedBy.username}</span></p>
-                )}
-              </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">No. Rekam Medis (RM)</label>
+                    <input type="text" required value={formNoRm} onChange={(e) => setFormNoRm(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Bangsal Penempatan</label>
+                    <select required value={formIdBangsal} onChange={(e) => setFormIdBangsal(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white cursor-pointer">
+                      {wards.map((w) => (
+                        <option key={w.id} value={w.id}>[{w.gedung || "Gedung 1"}] {w.nama_bangsal} ({w.kelas})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Masuk</label>
+                      <input type="date" required value={formTanggalMasuk} onChange={(e) => setFormTanggalMasuk(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Keluar (Hapus agar Dirawat kembali)</label>
+                      <input type="date" value={formTanggalKeluar} onChange={(e) => setFormTanggalKeluar(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Tanggal Lahir (Opsional)</label>
+                      <input type="date" value={formTanggalLahir} onChange={(e) => { const dob = e.target.value; setFormTanggalLahir(dob); if (dob) setFormUmur(calculateAge(dob)); }} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Umur (Tahun)</label>
+                      <input type="number" value={formUmur} onChange={(e) => setFormUmur(e.target.value)} placeholder="Contoh: 25" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Diagnosa Masuk (Opsional)</label>
+                    <input type="text" value={formDiagnosa} onChange={(e) => setFormDiagnosa(e.target.value)} placeholder="Contoh: Dyspepsia, GEA, Febris" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Cara Bayar</label>
+                    <select required value={formCaraBayar} onChange={(e) => setFormCaraBayar(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white">
+                      <option value="BPJS">BPJS Kesehatan</option>
+                      <option value="Asuransi">Asuransi Swasta</option>
+                      <option value="Umum">Umum / Mandiri</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Dokter DPJP (Opsional)</label>
+                    <input type="text" value={formDokterDpjp} onChange={(e) => setFormDokterDpjp(e.target.value)} placeholder="Contoh: Dr. Ahmad Yani, Sp.PD" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
+                  </div>
+                  {(selectedPatient.createdBy || selectedPatient.updatedBy) && (
+                    <div className="p-3 bg-slate-50 border border-slate-200/40 rounded-xl space-y-1.5 text-[9px] text-slate-400 font-semibold uppercase tracking-wider">
+                      {selectedPatient.createdBy && <p>Dibuat oleh: <span className="text-slate-600">{selectedPatient.createdBy.username}</span></p>}
+                      {selectedPatient.updatedBy && <p>Terakhir diupdate oleh: <span className="text-slate-600">{selectedPatient.updatedBy.username}</span></p>}
+                    </div>
+                  )}
+                </>
+              )}
 
               <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
                 <button
