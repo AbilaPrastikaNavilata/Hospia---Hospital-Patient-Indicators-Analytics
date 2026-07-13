@@ -250,7 +250,7 @@ export default function PatientsHistoryClient() {
     doc.setFont("helvetica", "bold");
     doc.text("Laporan Riwayat Mantan Pasien", 14, 45);
 
-    const headers = [["No. RM", "Nama Pasien", "Umur", "Bangsal", "Cara Bayar", "Tgl. Masuk", "Tgl. Keluar", "Diagnosa", "DPJP"]];
+    const headers = [["No. RM", "Nama Pasien", "Umur", "Bangsal", "Penjaminan", "Tgl. Masuk", "Tgl. Keluar", "Diagnosa", "DPJP"]];
     const rows = filteredPatients.map(p => [
       p.no_rm,
       p.nama,
@@ -276,7 +276,7 @@ export default function PatientsHistoryClient() {
   };
 
   const handleExportExcel = () => {
-    const headers = ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Bangsal", "No. Kamar", "Tanggal Masuk", "Tanggal Keluar", "Dokter DPJP"];
+    const headers = ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Penjaminan", "Bangsal", "No. Kamar", "Tanggal Masuk", "Tanggal Keluar", "Dokter DPJP"];
     const rows = filteredPatients.map(p => [
       p.no_rm,
       p.nama,
@@ -414,7 +414,7 @@ export default function PatientsHistoryClient() {
                   <th className="py-3 px-5">No. RM</th>
                   <th className="py-3 px-5">Nama / Diagnosa</th>
                   <th className="py-3 px-5">Umur / Tgl. Lahir</th>
-                  <th className="py-3 px-5">Cara Bayar</th>
+                  <th className="py-3 px-5">Penjaminan</th>
                   <th className="py-3 px-5">Bangsal / Kelas</th>
                   <th className="py-3 px-5">No. Kamar</th>
                   <th className="py-3 px-5">Tgl. Masuk</th>
@@ -591,7 +591,7 @@ export default function PatientsHistoryClient() {
                     <input type="text" value={formDiagnosa} onChange={(e) => setFormDiagnosa(e.target.value)} placeholder="Contoh: Dyspepsia, GEA, Febris" className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white" />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Cara Bayar</label>
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1.5">Penjaminan</label>
                     <select required value={formCaraBayar} onChange={(e) => setFormCaraBayar(e.target.value)} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white">
                       <option value="BPJS">BPJS Kesehatan</option>
                       <option value="Asuransi">Asuransi Swasta</option>

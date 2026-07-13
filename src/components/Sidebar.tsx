@@ -57,12 +57,12 @@ export default function Sidebar() {
   const isActive = (path: string) => pathname === path;
   const isWardActive = (id: string) => pathname === `/dashboard/wards/${id}`;
 
-  // Perawat hanya bisa akses: Dashboard, Pasien Aktif, Riwayat Pasien, Detail Bangsal
+  // Perawat hanya bisa akses: Dashboard, Pasien Aktif, Riwayat Pasien, Detail Bangsal (kini juga bisa lihat Kelola Pasien & Bangsal secara read-only)
   // Admin bisa akses semua
   const navItems = [
     { name: "Beranda", path: "/dashboard", icon: Home, adminOnly: false },
     { name: "Kelola Pasien", path: "/dashboard/patients", icon: Users, adminOnly: true },
-    { name: "Kelola Bangsal", path: "/dashboard/wards", icon: Building2, adminOnly: true },
+    { name: "Kelola Bangsal", path: "/dashboard/wards", icon: Building2, adminOnly: false },
     { name: "Pasien Aktif", path: "/dashboard/active-patients", icon: UserCheck, adminOnly: false },
     { name: "Riwayat Pasien", path: "/dashboard/history", icon: Clock, adminOnly: false },
   ].filter(item => !item.adminOnly || isAdmin);

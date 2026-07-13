@@ -375,7 +375,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
     doc.text("Daftar Pasien Aktif", 14, 45);
-    const headers = [["No. RM", "Nama Pasien", "Kamar", "Bed", "Umur", "Cara Bayar", "Tgl. Masuk", "Dokter DPJP", "Diagnosa"]];
+    const headers = [["No. RM", "Nama Pasien", "Kamar", "Bed", "Umur", "Penjaminan", "Tgl. Masuk", "Dokter DPJP", "Diagnosa"]];
     const rows = activePatients.map(p => [
       p.no_rm, p.nama, p.room?.nama_kamar || "-", p.no_bed?.toString() || "-",
       p.umur ? `${p.umur} Thn` : "-", p.cara_bayar || "-",
@@ -387,7 +387,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
 
   const handleExportExcel = () => {
     if (!ward) return;
-    const headers = ["No. RM", "Nama Pasien", "Kamar", "Bed", "Umur", "Tgl Lahir", "Diagnosa", "Cara Bayar", "Tgl Masuk", "Dokter DPJP"];
+    const headers = ["No. RM", "Nama Pasien", "Kamar", "Bed", "Umur", "Tgl Lahir", "Diagnosa", "Penjaminan", "Tgl Masuk", "Dokter DPJP"];
     const rows = activePatients.map(p => [
       p.no_rm, p.nama, p.room?.nama_kamar || "-", p.no_bed?.toString() || "-",
       p.umur ? `${p.umur} Tahun` : "-", p.tanggal_lahir ? new Date(p.tanggal_lahir).toLocaleDateString("id-ID") : "-",

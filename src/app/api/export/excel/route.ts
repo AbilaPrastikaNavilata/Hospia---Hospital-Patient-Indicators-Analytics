@@ -86,7 +86,7 @@ export const GET = auth(async (req) => {
       ["DAFTAR PASIEN RAWAT INAP"],
       [`Periode: ${month}/${year}`],
       [],
-      ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Cara Bayar", "Dokter DPJP", "Bangsal", "Kelas", "Tanggal Masuk", "Tanggal Keluar", "Status"]
+      ["No. RM", "Nama Pasien", "Umur", "Tanggal Lahir", "Diagnosa", "Penjaminan", "Dokter DPJP", "Bangsal", "Kelas", "Tanggal Masuk", "Tanggal Keluar", "Status"]
     ];
 
     const patientRows = patients.map(p => [

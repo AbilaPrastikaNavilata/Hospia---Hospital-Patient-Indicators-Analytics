@@ -3,7 +3,6 @@ import type { NextAuthConfig } from "next-auth";
 // Halaman yang hanya boleh diakses admin
 const ADMIN_ONLY_PATHS = [
   "/dashboard/patients",
-  "/dashboard/wards",
 ];
 
 export const authConfig = {

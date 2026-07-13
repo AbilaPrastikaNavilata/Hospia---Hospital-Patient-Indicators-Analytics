@@ -328,14 +328,14 @@ export function PatientFormModal({
               </div>
             </div>
 
-            {/* ── Pembayaran ── */}
+            {/* ── Penjaminan ── */}
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Pembayaran</span>
+                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Penjaminan</span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
               <div>
-                <FieldLabel>Cara Bayar <span className="text-rose-400">*</span></FieldLabel>
+                <FieldLabel>Penjaminan <span className="text-rose-400">*</span></FieldLabel>
                 <div className="flex gap-2">
                   {[
                     { val: "BPJS", label: "BPJS", color: "blue" },

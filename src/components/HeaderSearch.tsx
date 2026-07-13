@@ -3,10 +3,15 @@
 import React, { useState } from "react";
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 
 export default function HeaderSearch() {
   const [query, setQuery] = useState("");
   const router = useRouter();
+  const { data: session } = useSession();
+  const isAdmin = (session?.user as any)?.role === "admin";
+
+  if (!isAdmin) return null;
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();

@@ -178,7 +178,7 @@ export default function ActivePatientsClient() {
                   <th className="py-3 px-5">No. RM</th>
                   <th className="py-3 px-5">Nama / Diagnosa</th>
                   <th className="py-3 px-5">Umur / L-P</th>
-                  <th className="py-3 px-5">Cara Bayar</th>
+                  <th className="py-3 px-5">Penjaminan</th>
                   <th className="py-3 px-5">Bangsal / Kamar</th>
                   <th className="py-3 px-5">Dokter DPJP</th>
                   <th className="py-3 px-5">Tgl. Masuk</th>
