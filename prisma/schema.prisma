@@ -29,14 +29,12 @@ model Ward {
   updatedAt           DateTime    @updatedAt
   createdById         String
   updatedById         String
-  gedung              String      @default("Gedung 1")
+  gedung              String?
   indicators          Indicator[]
   patients            Patient[]
   rooms               Room[]
   createdBy           User        @relation("WardCreatedBy", fields: [createdById], references: [id])
   updatedBy           User        @relation("WardUpdatedBy", fields: [updatedById], references: [id])
-
-  @@unique([nama_bangsal, gedung])
 }
 
 model Room {
@@ -87,6 +85,11 @@ model Patient {
   tanggal_lahir  DateTime?
   umur           Int?
   jenis_kelamin  String?
+  asal_pasien    String?
+  limit_asuransi String?
+  hak_kelas      String?
+  rencana_pulang String?
+  catatan        String?
   createdBy      User      @relation("PatientCreatedBy", fields: [createdById], references: [id])
   ward           Ward?     @relation(fields: [id_bangsal], references: [id], onDelete: SetNull)
   room           Room?     @relation("PatientRoom", fields: [id_kamar], references: [id], onDelete: SetNull)

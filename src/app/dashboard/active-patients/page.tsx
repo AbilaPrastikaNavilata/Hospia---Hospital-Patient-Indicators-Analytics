@@ -1,5 +1,5 @@
-import ActivePatientsClient from "@/components/ActivePatientsClient";
+import { redirect } from "next/navigation";
 
 export default function ActivePatientsPage() {
-  return <ActivePatientsClient />;
+  redirect("/dashboard/patients");
 }

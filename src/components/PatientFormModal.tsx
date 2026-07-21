@@ -34,7 +34,7 @@ interface SubRoom {
 }
 
 interface RoomPatient {
-  no_bed: number | null;
+  no_bed?: number | null;
   status: string;
 }
 
@@ -54,7 +54,7 @@ interface PatientFormModalProps {
   formLoading: boolean;
   formError: string;
   wards: Ward[];
-  rooms?: Room[];
+  rooms?: any[];
 
   // Field values
   formNama: string; setFormNama: (v: string) => void;
@@ -68,6 +68,11 @@ interface PatientFormModalProps {
   formCaraBayar: string; setFormCaraBayar: (v: string) => void;
   formDokterDpjp: string; setFormDokterDpjp: (v: string) => void;
   formJenisKelamin: string; setFormJenisKelamin: (v: string) => void;
+  formAsalPasien?: string; setFormAsalPasien?: (v: string) => void;
+  formLimitAsuransi?: string; setFormLimitAsuransi?: (v: string) => void;
+  formHakKelas?: string; setFormHakKelas?: (v: string) => void;
+  formRencanaPulang?: string; setFormRencanaPulang?: (v: string) => void;
+  formCatatan?: string; setFormCatatan?: (v: string) => void;
   formIdKamar?: string; setFormIdKamar?: (v: string) => void;
   formNoBed?: string; setFormNoBed?: (v: string) => void;
   calculateAge?: (dob: string) => string;
@@ -142,6 +147,11 @@ export function PatientFormModal({
   formCaraBayar, setFormCaraBayar,
   formDokterDpjp, setFormDokterDpjp,
   formJenisKelamin, setFormJenisKelamin,
+  formAsalPasien, setFormAsalPasien,
+  formLimitAsuransi, setFormLimitAsuransi,
+  formHakKelas, setFormHakKelas,
+  formRencanaPulang, setFormRencanaPulang,
+  formCatatan, setFormCatatan,
   formIdKamar, setFormIdKamar,
   formNoBed, setFormNoBed,
   calculateAge, createdBy, updatedBy,
@@ -228,15 +238,23 @@ export function PatientFormModal({
                     </FieldWrapper>
                   </div>
                 </div>
-                <div>
-                  <FieldLabel>Jenis Kelamin</FieldLabel>
-                  <FieldWrapper icon={<Users className="h-3.5 w-3.5" />}>
-                    <select value={formJenisKelamin} onChange={e => setFormJenisKelamin(e.target.value)} className={selectCls}>
-                      <option value="">Pilih Jenis Kelamin</option>
-                      <option value="Laki-laki">Laki-laki</option>
-                      <option value="Perempuan">Perempuan</option>
-                    </select>
-                  </FieldWrapper>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <FieldLabel>Jenis Kelamin</FieldLabel>
+                    <FieldWrapper icon={<Users className="h-3.5 w-3.5" />}>
+                      <select value={formJenisKelamin} onChange={e => setFormJenisKelamin(e.target.value)} className={selectCls}>
+                        <option value="">Pilih Jenis Kelamin</option>
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
+                    </FieldWrapper>
+                  </div>
+                  <div>
+                    <FieldLabel>Asal Pasien</FieldLabel>
+                    <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
+                      <input type="text" value={formAsalPasien || ""} onChange={e => setFormAsalPasien && setFormAsalPasien(e.target.value)} placeholder="Contoh: IGD, KB-PADMA, RAJAL" className={inputCls} />
+                    </FieldWrapper>
+                  </div>
                 </div>
               </div>
             </div>
@@ -256,7 +274,7 @@ export function PatientFormModal({
                       <select required value={formWardId} onChange={e => { setFormWardId!(e.target.value); if (setFormIdKamar) setFormIdKamar(""); if (setFormNoBed) setFormNoBed(""); }} className={selectCls}>
                         <option value="" disabled>Pilih Bangsal</option>
                         {wards.filter(w => isAdd ? w.status_aktif : true).map(w => (
-                          <option key={w.id} value={w.id}>[{w.gedung || "Gedung 1"}] {w.nama_bangsal}</option>
+                          <option key={w.id} value={w.id}>{w.nama_bangsal}</option>
                         ))}
                       </select>
                     </FieldWrapper>
@@ -274,8 +292,8 @@ export function PatientFormModal({
                           {rooms.map(r => {
                             const hasSubs = r.sub_rooms && r.sub_rooms.length > 0;
                             const label = hasSubs
-                              ? `${r.nama_kamar} (${r.sub_rooms.map(s => `${s.nama_sub}: ${s.kapasitas_bed} TT`).join(', ')})`
-                              : `${r.nama_kamar} (${r.patients.filter(p => p.status === "Dirawat").length}/${r.kapasitas_bed} TT)`;
+                              ? `${r.nama_kamar} (${r.sub_rooms.map((s: any) => `${s.nama_sub}: ${s.kapasitas_bed} TT`).join(', ')})`
+                              : `${r.nama_kamar} (${r.patients.filter((p: any) => p.status === "Dirawat").length}/${r.kapasitas_bed} TT)`;
                             return <option key={r.id} value={r.id}>{label}</option>;
                           })}
                         </select>
@@ -325,13 +343,15 @@ export function PatientFormModal({
                     <input type="text" value={formDokterDpjp} onChange={e => setFormDokterDpjp(e.target.value)} placeholder="Contoh: Dr. Ahmad Yani, Sp.PD" className={inputCls} />
                   </FieldWrapper>
                 </div>
+
+
               </div>
             </div>
 
-            {/* ── Penjaminan ── */}
-            <div>
+            {/* ── Penjaminan & Catatan ── */}
+            <div className="space-y-3">
               <div className="flex items-center gap-2 mb-3">
-                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Penjaminan</span>
+                <span className={`text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full ${isAdd ? "bg-emerald-50 text-emerald-600" : "bg-teal-50 text-teal-700"}`}>Penjaminan & Catatan</span>
                 <div className="flex-1 h-px bg-slate-100" />
               </div>
               <div>
@@ -343,18 +363,50 @@ export function PatientFormModal({
                     { val: "Umum", label: "Umum", color: "slate" },
                   ].map(opt => (
                     <button key={opt.val} type="button" onClick={() => setFormCaraBayar(opt.val)}
-                      className={`flex-1 py-2 px-2 rounded-xl text-[10px] font-bold border transition active:scale-95 cursor-pointer ${
-                        formCaraBayar === opt.val
+                      className={`flex-1 py-2 px-2 rounded-xl text-[10px] font-bold border transition active:scale-95 cursor-pointer ${formCaraBayar === opt.val
                           ? opt.color === "blue" ? "bg-blue-500 text-white border-blue-500 shadow-md shadow-blue-500/25"
-                          : opt.color === "purple" ? "bg-purple-500 text-white border-purple-500 shadow-md shadow-purple-500/25"
-                          : "bg-slate-700 text-white border-slate-700 shadow-md shadow-slate-500/25"
+                            : opt.color === "purple" ? "bg-purple-500 text-white border-purple-500 shadow-md shadow-purple-500/25"
+                              : "bg-slate-700 text-white border-slate-700 shadow-md shadow-slate-500/25"
                           : "bg-white text-slate-500 border-slate-200 hover:border-slate-300"
-                      }`}
+                        }`}
                     >
                       {opt.label}
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <FieldLabel>Limit Asuransi</FieldLabel>
+                  <FieldWrapper icon={<Hash className="h-3.5 w-3.5" />}>
+                    <input type="text" value={formLimitAsuransi || ""} onChange={e => setFormLimitAsuransi && setFormLimitAsuransi(e.target.value)} placeholder="Contoh: PLAN 1.5 JT" className={inputCls} />
+                  </FieldWrapper>
+                </div>
+                <div>
+                  <FieldLabel>Hak Kelas</FieldLabel>
+                  <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
+                    <input type="text" value={formHakKelas || ""} onChange={e => setFormHakKelas && setFormHakKelas(e.target.value)} placeholder="Contoh: KELAS 1" className={inputCls} />
+                  </FieldWrapper>
+                </div>
+              </div>
+
+              <div>
+                <FieldLabel>Rencana Pemulangan</FieldLabel>
+                <FieldWrapper icon={<Calendar className="h-3.5 w-3.5" />}>
+                  <input type="text" value={formRencanaPulang || ""} onChange={e => setFormRencanaPulang && setFormRencanaPulang(e.target.value)} placeholder="Contoh: 21/07/2026 (EVANG) / Dalam Perawatan" className={inputCls} />
+                </FieldWrapper>
+              </div>
+
+              <div>
+                <FieldLabel>Catatan Tambahan Pasien (Notes)</FieldLabel>
+                <textarea
+                  rows={2}
+                  value={formCatatan || ""}
+                  onChange={e => setFormCatatan && setFormCatatan(e.target.value)}
+                  placeholder="Tambahkan catatan khusus pasien di sini (misal: Alergi obat, instruksi khusus perawat, catatan jaminan)..."
+                  className="w-full p-3 bg-white border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 transition placeholder:text-slate-300 resize-none"
+                />
               </div>
             </div>
 

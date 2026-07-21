@@ -47,7 +47,7 @@ export const PUT = auth(async (req) => {
     }
 
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, umur, tanggal_lahir, diagnosa, cara_bayar, id_kamar, no_bed, jenis_kelamin } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, umur, tanggal_lahir, diagnosa, cara_bayar, id_kamar, no_bed, jenis_kelamin, asal_pasien, limit_asuransi, hak_kelas, rencana_pulang, catatan } = body;
 
     const userId = (req.auth.user as any).id;
 
@@ -137,6 +137,11 @@ export const PUT = auth(async (req) => {
         diagnosa: diagnosa !== undefined ? (diagnosa || null) : existingPatient.diagnosa,
         cara_bayar: cara_bayar !== undefined ? (cara_bayar || null) : existingPatient.cara_bayar,
         jenis_kelamin: jenis_kelamin !== undefined ? (jenis_kelamin || null) : existingPatient.jenis_kelamin,
+        asal_pasien: asal_pasien !== undefined ? (asal_pasien || null) : existingPatient.asal_pasien,
+        limit_asuransi: limit_asuransi !== undefined ? (limit_asuransi || null) : existingPatient.limit_asuransi,
+        hak_kelas: hak_kelas !== undefined ? (hak_kelas || null) : existingPatient.hak_kelas,
+        rencana_pulang: rencana_pulang !== undefined ? (rencana_pulang || null) : existingPatient.rencana_pulang,
+        catatan: catatan !== undefined ? (catatan || null) : existingPatient.catatan,
         updatedById: userId,
       },
     });

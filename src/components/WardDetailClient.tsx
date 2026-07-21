@@ -46,6 +46,11 @@ interface Patient {
   tanggal_lahir?: string | null;
   diagnosa?: string | null;
   cara_bayar?: string | null;
+  asal_pasien?: string | null;
+  limit_asuransi?: string | null;
+  hak_kelas?: string | null;
+  rencana_pulang?: string | null;
+  catatan?: string | null;
   room?: { nama_kamar: string; kapasitas_bed: number } | null;
 }
 
@@ -115,6 +120,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
   const [formDiagnosa, setFormDiagnosa] = useState("");
   const [formCaraBayar, setFormCaraBayar] = useState("Umum");
   const [formJenisKelamin, setFormJenisKelamin] = useState("");
+  const [formAsalPasien, setFormAsalPasien] = useState("");
+  const [formLimitAsuransi, setFormLimitAsuransi] = useState("");
+  const [formHakKelas, setFormHakKelas] = useState("");
+  const [formRencanaPulang, setFormRencanaPulang] = useState("");
+  const [formCatatan, setFormCatatan] = useState("");
   const [formIdKamar, setFormIdKamar] = useState("");
   const [formNoBed, setFormNoBed] = useState("");
   const [formError, setFormError] = useState("");
@@ -138,7 +148,51 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     return age >= 0 ? age.toString() : "";
   };
 
-  useEffect(() => { fetchData(); }, [wardId]);
+  // Edit Ward Modal State
+  const [isEditWardOpen, setIsEditWardOpen] = useState(false);
+  const [editWardName, setEditWardName] = useState("");
+  const [editWardLoading, setEditWardLoading] = useState(false);
+
+  const handleOpenEditWard = () => {
+    if (ward) {
+      setEditWardName(ward.nama_bangsal);
+      setIsEditWardOpen(true);
+    }
+  };
+
+  const handleSaveEditWard = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ward || !editWardName.trim()) return;
+    setEditWardLoading(true);
+    try {
+      const res = await fetch(`/api/wards/${ward.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nama_bangsal: editWardName.trim(),
+          jumlah_tempat_tidur: ward.jumlah_tempat_tidur,
+          kelas: ward.kelas,
+          gedung: ward.gedung || "",
+          status_aktif: ward.status_aktif,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.message || "Gagal memperbarui nama bangsal");
+      }
+      showToast("Nama bangsal/lokasi berhasil diperbarui");
+      setIsEditWardOpen(false);
+      fetchData();
+    } catch (err: any) {
+      showToast(err.message || "Terjadi kesalahan", "error");
+    } finally {
+      setEditWardLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [wardId]);
 
   const fetchData = async () => {
     setLoading(true);
@@ -154,15 +208,15 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
       if (!roomRes.ok) throw new Error("Gagal mengambil data kamar");
 
       const wardsList: Ward[] = await wardRes.json();
-      const currentWard = wardsList.find(w => w.id === wardId);
+      const currentWard = Array.isArray(wardsList) ? wardsList.find(w => w.id === wardId) : null;
       if (!currentWard) throw new Error("Bangsal tidak ditemukan");
       setWard(currentWard);
 
-      const patientsList: Patient[] = await patientRes.json();
-      setPatients(patientsList);
+      const patientsList = await patientRes.json();
+      setPatients(Array.isArray(patientsList) ? patientsList : []);
 
-      const roomsList: Room[] = await roomRes.json();
-      setRooms(roomsList);
+      const roomsList = await roomRes.json();
+      setRooms(Array.isArray(roomsList) ? roomsList : []);
     } catch (err: any) {
       setError(err.message || "Terjadi kesalahan koneksi");
     } finally {
@@ -179,6 +233,7 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormJenisKelamin("");
     setFormUmur(""); setFormTanggalLahir("");
     setFormDiagnosa(""); setFormCaraBayar("Umum");
+    setFormAsalPasien(""); setFormLimitAsuransi(""); setFormHakKelas(""); setFormRencanaPulang(""); setFormCatatan("");
     setFormIdKamar(""); setFormNoBed("");
     setFormError(""); setIsAddOpen(true);
   };
@@ -193,6 +248,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     setFormUmur(p.umur ? p.umur.toString() : "");
     setFormTanggalLahir(p.tanggal_lahir ? new Date(p.tanggal_lahir).toISOString().split("T")[0] : "");
     setFormDiagnosa(p.diagnosa || ""); setFormCaraBayar(p.cara_bayar || "Umum");
+    setFormAsalPasien((p as any).asal_pasien || "");
+    setFormLimitAsuransi((p as any).limit_asuransi || "");
+    setFormHakKelas((p as any).hak_kelas || "");
+    setFormRencanaPulang((p as any).rencana_pulang || "");
+    setFormCatatan((p as any).catatan || "");
     setFormIdKamar(p.id_kamar || ""); setFormNoBed(p.no_bed ? p.no_bed.toString() : "");
     setFormError(""); setIsEditOpen(true);
   };
@@ -212,6 +272,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           umur: formUmur ? parseInt(formUmur) : null,
           tanggal_lahir: formTanggalLahir || null,
           diagnosa: formDiagnosa || null, cara_bayar: formCaraBayar,
+          asal_pasien: formAsalPasien || null,
+          limit_asuransi: formLimitAsuransi || null,
+          hak_kelas: formHakKelas || null,
+          rencana_pulang: formRencanaPulang || null,
+          catatan: formCatatan || null,
           id_kamar: formIdKamar || null, no_bed: formNoBed || null,
         })
       });
@@ -237,6 +302,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
           umur: formUmur ? parseInt(formUmur) : null,
           tanggal_lahir: formTanggalLahir || null,
           diagnosa: formDiagnosa || null, cara_bayar: formCaraBayar,
+          asal_pasien: formAsalPasien || null,
+          limit_asuransi: formLimitAsuransi || null,
+          hak_kelas: formHakKelas || null,
+          rencana_pulang: formRencanaPulang || null,
+          catatan: formCatatan || null,
           id_kamar: formIdKamar || null, no_bed: formNoBed || null,
         })
       });
@@ -265,6 +335,24 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
     const nextNum = rooms.length + 1;
     setRoomFormNama(`Kamar ${String(nextNum).padStart(2, '0')}`);
     setRoomFormKapasitas("1");
+    setRoomFormHasSubs(false);
+    setRoomFormSubs([]);
+    setRoomFormError("");
+    setIsRoomAddOpen(true);
+  };
+
+  const handleOpenAddWlRuangan = () => {
+    setRoomFormNama("WL RUANGAN");
+    setRoomFormKapasitas("10");
+    setRoomFormHasSubs(false);
+    setRoomFormSubs([]);
+    setRoomFormError("");
+    setIsRoomAddOpen(true);
+  };
+
+  const handleOpenAddWlTindakan = () => {
+    setRoomFormNama("WL TINDAKAN");
+    setRoomFormKapasitas("10");
     setRoomFormHasSubs(false);
     setRoomFormSubs([]);
     setRoomFormError("");
@@ -455,13 +543,21 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
 
   if (error || !ward) {
     return (
-      <div className="bg-rose-50 border border-rose-100 p-6 rounded-2xl text-rose-700 space-y-4 max-w-md mx-auto mt-12 text-center">
+      <div className="bg-rose-50 border border-rose-100 p-6 rounded-2xl text-rose-700 space-y-4 max-w-md mx-auto mt-12 text-center shadow-sm">
         <AlertCircle className="h-10 w-10 text-rose-600 mx-auto" />
         <h3 className="font-extrabold text-lg">Error Memuat Bangsal</h3>
         <p className="text-sm">{error || "Bangsal tidak ditemukan."}</p>
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-xs font-semibold bg-rose-600 text-white py-2 px-4 rounded-xl shadow-md hover:bg-rose-700 transition">
-          <ArrowLeft className="h-4 w-4" /><span>Kembali ke Beranda</span>
-        </Link>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <button
+            onClick={fetchData}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold bg-rose-600 text-white py-2 px-4 rounded-xl shadow-md hover:bg-rose-700 transition cursor-pointer"
+          >
+            <span>Coba Lagi</span>
+          </button>
+          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-rose-200 text-rose-700 py-2 px-4 rounded-xl hover:bg-rose-100/50 transition">
+            <ArrowLeft className="h-4 w-4" /><span>Kembali ke Beranda</span>
+          </Link>
+        </div>
       </div>
     );
   }
@@ -478,9 +574,20 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
             <ChevronRight className="h-3 w-3" />
             <span className="text-emerald-600">{ward.nama_bangsal}</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800 mt-2">
-            Detail Bangsal {ward.nama_bangsal}
-          </h1>
+          <div className="flex items-center gap-2 mt-2">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-800">
+              Detail Bangsal {ward.nama_bangsal}
+            </h1>
+            {isAdmin && (
+              <button
+                onClick={handleOpenEditWard}
+                className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition"
+                title="Edit Nama Bangsal / Lokasi (Lantai/Gedung/Sayap)"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            )}
+          </div>
           <p className="text-xs text-slate-400 mt-1">
             Monitoring ketersediaan unit dan tempat tidur secara real-time.
           </p>
@@ -525,8 +632,8 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Layout Kamar & Tempat Tidur</h2>
           {isAdmin && (
-            <button onClick={handleOpenAddRoom} className="flex items-center gap-1.5 py-2 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold rounded-xl border border-emerald-200 transition">
-              <Plus className="h-3.5 w-3.5" /><span>Tambah Kamar</span>
+            <button onClick={handleOpenAddRoom} className="flex items-center gap-1.5 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/10 transition cursor-pointer">
+              <Plus className="h-4 w-4" /><span>Tambah Ruangan</span>
             </button>
           )}
         </div>
@@ -543,33 +650,32 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
               const roomOccupied = room.patients.length;
               const patientMap = new Map(room.patients.map(p => [p.no_bed, p]));
               const hasSubs = room.sub_rooms && room.sub_rooms.length > 0;
+              const isWlRuangan = room.nama_kamar.toUpperCase().includes("WL RUANGAN");
+              const isWlTindakan = room.nama_kamar.toUpperCase().includes("WL TINDAKAN");
+              const isWlSpecial = isWlRuangan || isWlTindakan;
 
               return (
-                <div key={room.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                <div key={room.id} className={`rounded-2xl border shadow-sm overflow-hidden ${isWlSpecial ? "bg-amber-50/30 border-amber-300 ring-2 ring-amber-400/20" : "bg-white border-slate-100"}`}>
                   {/* Room Header */}
-                  <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+                  <div className={`px-4 py-3 border-b flex items-center justify-between ${isWlSpecial ? "bg-amber-400 text-slate-900 border-amber-400 font-extrabold" : "bg-slate-50 border-slate-100"}`}>
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 bg-emerald-100 rounded-lg flex items-center justify-center">
-                        <DoorOpen className="h-3.5 w-3.5 text-emerald-700" />
+                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center ${isWlSpecial ? "bg-amber-500 text-white" : "bg-emerald-100 text-emerald-700"}`}>
+                        <DoorOpen className="h-3.5 w-3.5" />
                       </div>
                       <div>
-                        <span className="text-xs font-extrabold text-slate-800 block">{room.nama_kamar}</span>
-                        <span className="text-[9px] text-slate-400 font-medium">
-                          {hasSubs
-                            ? room.sub_rooms.map(s => `${s.nama_sub} (${s.kapasitas_bed} TT)`).join(' · ')
-                            : `${room.kapasitas_bed} Bed`
-                          }
+                        <span className={`text-xs font-extrabold block ${isWlSpecial ? "text-slate-950 uppercase tracking-wider" : "text-slate-800"}`}>{room.nama_kamar}</span>
+                        <span className={`text-[9px] font-medium ${isWlSpecial ? "text-slate-800" : "text-slate-400"}`}>
+                          {isWlRuangan ? "Waiting List Ruangan / Antrean Bed" : isWlTindakan ? "Observasi & Ruang Tindakan" : hasSubs ? room.sub_rooms.map(s => `${s.nama_sub} (${s.kapasitas_bed} TT)`).join(' · ') : `${room.kapasitas_bed} Bed`}
                         </span>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${
-                        roomOccupied === room.kapasitas_bed
+                      <span className={`text-[9px] font-bold px-2 py-0.5 rounded-full ${roomOccupied === room.kapasitas_bed
                           ? 'bg-rose-50 text-rose-700 border border-rose-100'
                           : roomOccupied === 0
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                          : 'bg-amber-50 text-amber-700 border border-amber-100'
-                      }`}>
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                            : 'bg-amber-50 text-amber-700 border border-amber-100'
+                        }`}>
                         {roomOccupied === room.kapasitas_bed ? 'Penuh' : roomOccupied === 0 ? 'Kosong' : `${roomOccupied}/${room.kapasitas_bed}`}
                       </span>
                       {isAdmin && <button onClick={() => handleOpenEditRoom(room)} className="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Edit Kamar">
@@ -611,33 +717,40 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                               {/* Beds in this sub */}
                               <div className="space-y-2">
                                 {subBeds.map(({ bedNum, patient }) => (
-                                  <div key={bedNum} className={`rounded-xl border p-3 transition-all duration-150 ${
-                                    patient
+                                  <div key={bedNum} className={`rounded-xl border p-3 transition-all duration-150 ${patient
                                       ? 'bg-emerald-50/40 border-emerald-100'
                                       : 'bg-slate-50/50 border-dashed border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/20'
-                                  }`}>
+                                    }`}>
                                     <div className="flex items-center justify-between">
                                       <div className="flex items-center gap-2.5">
-                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                          patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
-                                        }`}>
+                                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                                          }`}>
                                           <Bed className="h-3.5 w-3.5" />
                                         </div>
                                         {patient ? (
                                           <div className="min-w-0">
                                             <div className="text-xs font-bold text-slate-800 truncate">{patient.nama}</div>
-                                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                            <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                                               <span className="text-[9px] text-slate-400 font-medium">RM: {patient.no_rm}</span>
                                               {patient.cara_bayar && (
-                                                <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${
-                                                  patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
-                                                  patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
-                                                  'bg-slate-50 text-slate-600 border border-slate-200'
-                                                }`}>{patient.cara_bayar}</span>
+                                                <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                                                    patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                                                      'bg-slate-50 text-slate-600 border border-slate-200'
+                                                  }`}>{patient.cara_bayar}</span>
+                                              )}
+                                              {patient.asal_pasien && (
+                                                <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                                  {patient.asal_pasien}
+                                                </span>
                                               )}
                                             </div>
                                             {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5">Dx: {patient.diagnosa}</div>}
                                             {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5">DPJP: {patient.dokter_dpjp}</div>}
+                                            {patient.catatan && (
+                                              <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1">
+                                                📝 <span className="font-medium">{patient.catatan}</span>
+                                              </div>
+                                            )}
                                           </div>
                                         ) : (
                                           <div>
@@ -646,14 +759,27 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                           </div>
                                         )}
                                       </div>
-                                      {patient && isAdmin && (
+                                      {patient && (
                                         <div className="flex items-center gap-1 shrink-0 ml-2">
-                                          <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition">
-                                            <Edit2 className="h-3 w-3" />
-                                          </button>
-                                          <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition">
-                                            <Trash2 className="h-3 w-3" />
-                                          </button>
+                                          <a
+                                            href={`/api/patients/${patient.id}/pdf`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
+                                            title="Download Berkas PDF Pasien"
+                                          >
+                                            <FileText className="h-3 w-3" />
+                                          </a>
+                                          {isAdmin && (
+                                            <>
+                                              <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition" title="Edit Pasien">
+                                                <Edit2 className="h-3 w-3" />
+                                              </button>
+                                              <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition" title="Hapus Pasien">
+                                                <Trash2 className="h-3 w-3" />
+                                              </button>
+                                            </>
+                                          )}
                                         </div>
                                       )}
                                     </div>
@@ -670,16 +796,14 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                         const bedNum = bedIdx + 1;
                         const patient = patientMap.get(bedNum) || null;
                         return (
-                          <div key={bedIdx} className={`rounded-xl border p-3 transition-all duration-150 ${
-                            patient
+                          <div key={bedIdx} className={`rounded-xl border p-3 transition-all duration-150 ${patient
                               ? 'bg-emerald-50/40 border-emerald-100'
                               : 'bg-slate-50/50 border-dashed border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/20'
-                          }`}>
+                            }`}>
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2.5">
-                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                                  patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
-                                }`}>
+                                <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
+                                  }`}>
                                   <Bed className="h-3.5 w-3.5" />
                                 </div>
                                 {patient ? (
@@ -688,15 +812,25 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                                       <span className="text-[9px] text-slate-400 font-medium">RM: {patient.no_rm}</span>
                                       {patient.cara_bayar && (
-                                        <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${
-                                          patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
-                                          patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
-                                          'bg-slate-50 text-slate-600 border border-slate-200'
-                                        }`}>{patient.cara_bayar}</span>
+                                        <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                                            patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                                              'bg-slate-50 text-slate-600 border border-slate-200'
+                                          }`}>{patient.cara_bayar}</span>
+                                      )}
+                                      {patient.asal_pasien && (
+                                        <span className="text-[8px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                          {patient.asal_pasien}
+                                        </span>
                                       )}
                                     </div>
                                     {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5">Dx: {patient.diagnosa}</div>}
                                     {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5">DPJP: {patient.dokter_dpjp}</div>}
+                                    {patient.rencana_pulang && <div className="text-[9px] text-teal-600 font-semibold mt-0.5">Rencana Pulang: {patient.rencana_pulang}</div>}
+                                    {patient.catatan && (
+                                      <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1">
+                                        📝 <span className="font-medium">{patient.catatan}</span>
+                                      </div>
+                                    )}
                                   </div>
                                 ) : (
                                   <div>
@@ -705,14 +839,27 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                   </div>
                                 )}
                               </div>
-                              {patient && isAdmin && (
+                              {patient && (
                                 <div className="flex items-center gap-1 shrink-0 ml-2">
-                                  <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition">
-                                    <Edit2 className="h-3 w-3" />
-                                  </button>
-                                  <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition">
-                                    <Trash2 className="h-3 w-3" />
-                                  </button>
+                                  <a
+                                    href={`/api/patients/${patient.id}/pdf`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
+                                    title="Download Berkas PDF Pasien"
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                                  </a>
+                                  {isAdmin && (
+                                    <>
+                                      <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-white text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition" title="Edit Pasien">
+                                        <Edit2 className="h-3 w-3" />
+                                      </button>
+                                      <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-white text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition" title="Hapus Pasien">
+                                        <Trash2 className="h-3 w-3" />
+                                      </button>
+                                    </>
+                                  )}
                                 </div>
                               )}
                             </div>
@@ -743,6 +890,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         formCaraBayar={formCaraBayar} setFormCaraBayar={setFormCaraBayar}
         formDokterDpjp={formDokterDpjp} setFormDokterDpjp={setFormDokterDpjp}
         formJenisKelamin={formJenisKelamin} setFormJenisKelamin={setFormJenisKelamin}
+        formAsalPasien={formAsalPasien} setFormAsalPasien={setFormAsalPasien}
+        formLimitAsuransi={formLimitAsuransi} setFormLimitAsuransi={setFormLimitAsuransi}
+        formHakKelas={formHakKelas} setFormHakKelas={setFormHakKelas}
+        formRencanaPulang={formRencanaPulang} setFormRencanaPulang={setFormRencanaPulang}
+        formCatatan={formCatatan} setFormCatatan={setFormCatatan}
         formIdKamar={formIdKamar} setFormIdKamar={setFormIdKamar}
         formNoBed={formNoBed} setFormNoBed={setFormNoBed}
         calculateAge={calculateAge}
@@ -763,6 +915,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         formCaraBayar={formCaraBayar} setFormCaraBayar={setFormCaraBayar}
         formDokterDpjp={formDokterDpjp} setFormDokterDpjp={setFormDokterDpjp}
         formJenisKelamin={formJenisKelamin} setFormJenisKelamin={setFormJenisKelamin}
+        formAsalPasien={formAsalPasien} setFormAsalPasien={setFormAsalPasien}
+        formLimitAsuransi={formLimitAsuransi} setFormLimitAsuransi={setFormLimitAsuransi}
+        formHakKelas={formHakKelas} setFormHakKelas={setFormHakKelas}
+        formRencanaPulang={formRencanaPulang} setFormRencanaPulang={setFormRencanaPulang}
+        formCatatan={formCatatan} setFormCatatan={setFormCatatan}
         formIdKamar={formIdKamar} setFormIdKamar={setFormIdKamar}
         formNoBed={formNoBed} setFormNoBed={setFormNoBed}
         calculateAge={calculateAge}
@@ -800,6 +957,59 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                     <AlertCircle className="h-4 w-4 shrink-0" /><span>{roomFormError}</span>
                   </div>
                 )}
+                {/* Pilihan Kategori Ruangan */}
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Pilih Kategori Ruangan</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextNum = rooms.length + 1;
+                        setRoomFormNama(`Kamar ${String(nextNum).padStart(2, '0')}`);
+                        setRoomFormKapasitas("1");
+                        setRoomFormHasSubs(false);
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-[10px] font-bold border transition text-center cursor-pointer ${
+                        !roomFormNama.toUpperCase().includes("WL")
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/20"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      🚪 Kamar Perawatan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoomFormNama("WL RUANGAN");
+                        setRoomFormKapasitas("10");
+                        setRoomFormHasSubs(false);
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-[10px] font-bold border transition text-center cursor-pointer ${
+                        roomFormNama.toUpperCase().includes("WL RUANGAN")
+                          ? "bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/20"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      🟡 WL Ruangan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRoomFormNama("WL TINDAKAN");
+                        setRoomFormKapasitas("10");
+                        setRoomFormHasSubs(false);
+                      }}
+                      className={`py-2.5 px-2 rounded-xl text-[10px] font-bold border transition text-center cursor-pointer ${
+                        roomFormNama.toUpperCase().includes("WL TINDAKAN")
+                          ? "bg-amber-500 text-white border-amber-500 shadow-md shadow-amber-500/20"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      ⚡ WL Tindakan
+                    </button>
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nama Kamar</label>
                   <div className="relative">
@@ -965,9 +1175,52 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
         isOpen={deleteId !== null}
         onClose={() => setDeleteId(null)}
         onConfirm={deleteType === "patient" ? handleDeletePatient : handleDeleteRoom}
+        title={deleteType === "patient" ? "Hapus Data Pasien" : "Hapus Kamar"}
+        message={deleteType === "patient" ? "Apakah Anda yakin ingin menghapus data pasien ini secara permanen?" : "Apakah Anda yakin ingin menghapus kamar ini secara permanen?"}
         itemName={deleteName}
         isLoading={deleteLoading}
       />
+
+      {/* Edit Ward Modal */}
+      {isEditWardOpen && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={() => { if (!editWardLoading) setIsEditWardOpen(false); }} />
+          <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-6 py-5 bg-gradient-to-r from-emerald-600 to-teal-700 flex items-center justify-between">
+              <div className="flex items-center gap-3 text-white">
+                <Pencil className="h-5 w-5" />
+                <div>
+                  <h3 className="font-extrabold text-sm">Edit Nama Bangsal / Lokasi</h3>
+                  <p className="text-[10px] text-white/70">Ubah nama lantai, gedung, atau sayap bangsal ini</p>
+                </div>
+              </div>
+              <button onClick={() => setIsEditWardOpen(false)} disabled={editWardLoading} className="w-8 h-8 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white rounded-xl transition cursor-pointer">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditWard} className="p-6 space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">Nama Bangsal / Lokasi Physical</label>
+                <input
+                  type="text"
+                  required
+                  value={editWardName}
+                  onChange={(e) => setEditWardName(e.target.value)}
+                  placeholder="Contoh: Lt 6 Gedung 2 Sayap Kiri"
+                  className="w-full px-3 py-2.5 bg-white border border-slate-200 text-slate-800 text-xs rounded-xl focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 transition"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" disabled={editWardLoading} onClick={() => setIsEditWardOpen(false)} className="flex-1 py-2.5 px-4 border border-slate-200 text-slate-600 hover:bg-slate-50 rounded-xl text-xs font-bold transition">Batal</button>
+                <button type="submit" disabled={editWardLoading} className="flex-1 py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2">
+                  {editWardLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Simpan Nama"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Toast */}
       <Toast

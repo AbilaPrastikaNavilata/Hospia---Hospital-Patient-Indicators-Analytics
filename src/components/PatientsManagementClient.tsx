@@ -10,6 +10,7 @@ import {
   CheckCircle,
   Clock,
   Building2,
+  FileText,
 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
@@ -56,6 +57,11 @@ interface Patient {
   tanggal_lahir?: string | null;
   diagnosa?: string | null;
   cara_bayar?: string | null;
+  asal_pasien?: string | null;
+  limit_asuransi?: string | null;
+  hak_kelas?: string | null;
+  rencana_pulang?: string | null;
+  catatan?: string | null;
 }
 
 interface Ward {
@@ -339,7 +345,7 @@ export default function PatientsManagementClient() {
                   <th className="py-3 px-5">Dokter DPJP</th>
                   <th className="py-3 px-5">Tgl. Masuk</th>
                   <th className="py-3 px-5">Status</th>
-                  <th className="py-3 px-5 text-right">Aksi</th>
+                  <th className="py-3 px-5 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -376,9 +382,20 @@ export default function PatientsManagementClient() {
                         : <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-slate-100 text-slate-600 border border-slate-200"><Clock className="h-3 w-3" />Keluar</span>
                       }
                     </td>
-                    <td className="py-3.5 px-5 text-right space-x-2">
-                      {isAdmin && <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition" title="Edit"><Edit2 className="h-3.5 w-3.5" /></button>}
-                      {isAdmin && <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition" title="Hapus"><Trash2 className="h-3.5 w-3.5" /></button>}
+                    <td className="py-3.5 px-5 text-center whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <a
+                          href={`/api/patients/${patient.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
+                          title="Download Berkas PDF Pasien"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                        </a>
+                        {isAdmin && <button onClick={() => handleOpenEdit(patient)} className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition" title="Edit"><Edit2 className="h-3.5 w-3.5" /></button>}
+                        {isAdmin && <button onClick={() => confirmDeletePatient(patient.id, patient.nama)} className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition" title="Hapus"><Trash2 className="h-3.5 w-3.5" /></button>}
+                      </div>
                     </td>
                   </tr>
                 ))}

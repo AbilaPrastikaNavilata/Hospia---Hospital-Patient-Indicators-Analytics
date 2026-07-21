@@ -14,15 +14,19 @@ import {
 import { signOut } from "next-auth/react";
 import { ConfirmModal } from "./DeleteConfirmModal";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
 interface HeaderActionsProps {
   session: any;
 }
 
 interface NotificationItem {
   id: string;
-  type: "warning" | "info_admission" | "info_discharge";
+  type: "urgent" | "warning" | "waiting_list" | "discharge_plan" | "admission";
   title: string;
   message: string;
+  link?: string;
   rawTime: string; // ISO 8601 string from API
 }
 
@@ -66,8 +70,8 @@ export default function HeaderActions({ session }: HeaderActionsProps) {
         setNotifications(data);
         if (data.length > 0) setHasNewNotifications(true);
       }
-    } catch (err) {
-      console.error("Failed to load notifications", err);
+    } catch {
+      // Silently catch fetch/network errors (e.g. dev server restart)
     } finally {
       setLoadingNotifications(false);
     }
@@ -126,10 +130,13 @@ export default function HeaderActions({ session }: HeaderActionsProps) {
 
         {/* Notifications Dropdown */}
         {isBellOpen && (
-          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-100 rounded-2xl shadow-xl py-3 z-50 animate-zoomIn max-h-[420px] overflow-y-auto">
+          <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-100 rounded-2xl shadow-xl py-3 z-50 animate-zoomIn max-h-[440px] overflow-y-auto">
             {/* Header */}
             <div className="px-4 pb-2 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-800">Notifikasi Terkini</span>
+              <div>
+                <span className="text-xs font-extrabold text-slate-800">Notifikasi Terkini</span>
+                <p className="text-[9.5px] text-slate-400 font-medium mt-0.5">Peringatan klinis & bed bangsal</p>
+              </div>
               <button
                 onClick={fetchNotifications}
                 disabled={loadingNotifications}
@@ -153,41 +160,64 @@ export default function HeaderActions({ session }: HeaderActionsProps) {
             ) : (
               <div className="divide-y divide-slate-50">
                 {notifications.map((item) => (
-                  <div key={item.id} className="p-3.5 hover:bg-slate-50/50 flex gap-3 transition">
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      setIsBellOpen(false);
+                      if (item.link) window.location.href = item.link;
+                    }}
+                    className={`p-3.5 hover:bg-slate-50 transition cursor-pointer flex gap-3 ${
+                      item.type === "urgent" ? "bg-rose-50/30" : item.type === "waiting_list" ? "bg-amber-50/20" : ""
+                    }`}
+                  >
                     <div className="mt-0.5 shrink-0">
+                      {item.type === "urgent" && (
+                        <div className="p-1.5 bg-rose-100 text-rose-700 rounded-lg font-bold text-xs">
+                          🚨
+                        </div>
+                      )}
                       {item.type === "warning" && (
-                        <div className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
+                        <div className="p-1.5 bg-amber-100 text-amber-800 rounded-lg">
                           <AlertTriangle className="h-4 w-4" />
                         </div>
                       )}
-                      {item.type === "info_admission" && (
-                        <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
-                          <UserPlus className="h-4 w-4" />
+                      {item.type === "waiting_list" && (
+                        <div className="p-1.5 bg-amber-100 text-amber-800 rounded-lg font-bold text-xs">
+                          🟡
                         </div>
                       )}
-                      {item.type === "info_discharge" && (
-                        <div className="p-1.5 bg-slate-100 text-slate-600 rounded-lg">
-                          <UserMinus className="h-4 w-4" />
+                      {item.type === "discharge_plan" && (
+                        <div className="p-1.5 bg-teal-50 text-teal-700 rounded-lg font-bold text-xs">
+                          📋
+                        </div>
+                      )}
+                      {item.type === "admission" && (
+                        <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+                          <UserPlus className="h-4 w-4" />
                         </div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-start gap-1">
                         <p className={`text-[11px] font-extrabold truncate ${
-                          item.type === "warning"
-                            ? "text-amber-700"
-                            : item.type === "info_admission"
-                              ? "text-emerald-700"
-                              : "text-slate-700"
+                          item.type === "urgent"
+                            ? "text-rose-700"
+                            : item.type === "warning"
+                              ? "text-amber-700"
+                              : item.type === "waiting_list"
+                                ? "text-amber-800"
+                                : item.type === "discharge_plan"
+                                  ? "text-teal-700"
+                                  : "text-emerald-700"
                         }`}>
                           {item.title}
                         </p>
-                        {/* Realtime relative timestamp — re-renders every tick */}
+                        {/* Realtime relative timestamp */}
                         <span className="text-[9px] text-slate-400 whitespace-nowrap font-medium shrink-0">
                           {getRelativeTime(item.rawTime)}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 font-medium leading-normal mt-0.5 break-words">
+                      <p className="text-[10px] text-slate-600 font-medium leading-normal mt-0.5 break-words">
                         {item.message}
                       </p>
                     </div>
@@ -198,8 +228,8 @@ export default function HeaderActions({ session }: HeaderActionsProps) {
 
             {/* Footer hint */}
             {notifications.length > 0 && (
-              <div className="px-4 pt-2 border-t border-slate-50 text-[9px] text-slate-300 font-medium text-center">
-                Diperbarui otomatis setiap menit
+              <div className="px-4 pt-2 border-t border-slate-50 text-[9px] text-slate-400 font-medium text-center">
+                Klik notifikasi untuk menuju bangsal • Diperbarui otomatis
               </div>
             )}
           </div>

@@ -9,10 +9,6 @@ export const GET = auth(async (req) => {
 
   try {
     const wards = await db.ward.findMany({
-      orderBy: [
-        { gedung: "asc" },
-        { nama_bangsal: "asc" }
-      ],
       include: {
         createdBy: { select: { username: true } },
         updatedBy: { select: { username: true } },
@@ -24,6 +20,18 @@ export const GET = auth(async (req) => {
           }
         }
       }
+    });
+
+    const getFloorNum = (name: string) => {
+      const match = name.match(/Lt\s*(\d+)/i);
+      return match ? parseInt(match[1], 10) : 999;
+    };
+
+    wards.sort((a, b) => {
+      const floorA = getFloorNum(a.nama_bangsal);
+      const floorB = getFloorNum(b.nama_bangsal);
+      if (floorA !== floorB) return floorA - floorB;
+      return a.nama_bangsal.localeCompare(b.nama_bangsal);
     });
 
     return Response.json(wards);

@@ -42,6 +42,11 @@ interface Patient {
   tanggal_lahir?: string | null;
   diagnosa?: string | null;
   cara_bayar?: string | null;
+  asal_pasien?: string | null;
+  limit_asuransi?: string | null;
+  hak_kelas?: string | null;
+  rencana_pulang?: string | null;
+  catatan?: string | null;
   ward?: {
     nama_bangsal: string;
     kelas: string;
@@ -420,7 +425,7 @@ export default function PatientsHistoryClient() {
                   <th className="py-3 px-5">Tgl. Masuk</th>
                   <th className="py-3 px-5">Tgl. Keluar</th>
                   <th className="py-3 px-5">Dokter DPJP</th>
-                  <th className="py-3 px-5 text-right">Aksi</th>
+                  <th className="py-3 px-5 text-center">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -486,23 +491,34 @@ export default function PatientsHistoryClient() {
                     <td className="py-3.5 px-5 font-medium text-slate-500">
                       {patient.dokter_dpjp || "-"}
                     </td>
-                    <td className="py-3.5 px-5 text-right space-x-2">
-                      <button
-                        onClick={() => handleOpenEdit(patient)}
-                        className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
-                        title={isAdmin ? "Edit Riwayat Pasien" : "Update Tanggal Keluar"}
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </button>
-                      {isAdmin && (
-                        <button
-                          onClick={() => confirmDeletePatient(patient.id, patient.nama)}
-                          className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
-                          title="Hapus Riwayat Pasien"
+                    <td className="py-3.5 px-5 text-center whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <a
+                          href={`/api/patients/${patient.id}/pdf`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
+                          title="Download Berkas PDF Pasien (Lengkap)"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <FileText className="h-3.5 w-3.5 text-emerald-600" />
+                        </a>
+                        <button
+                          onClick={() => handleOpenEdit(patient)}
+                          className="p-1.5 bg-slate-50 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg border border-slate-200/60 transition"
+                          title={isAdmin ? "Edit Riwayat Pasien" : "Update Tanggal Keluar"}
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
                         </button>
-                      )}
+                        {isAdmin && (
+                          <button
+                            onClick={() => confirmDeletePatient(patient.id, patient.nama)}
+                            className="p-1.5 bg-slate-50 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg border border-slate-200/60 transition"
+                            title="Hapus Riwayat Pasien"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

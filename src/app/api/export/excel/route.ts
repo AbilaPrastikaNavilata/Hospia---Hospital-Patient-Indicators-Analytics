@@ -23,7 +23,7 @@ export const GET = auth(async (req) => {
     // 2. Fetch all patients active or discharged in this month
     const monthStart = new Date(year, month - 1, 1);
     const monthEnd = new Date(year, month, 0, 23, 59, 59, 999);
-    
+
     const patients = await db.patient.findMany({
       where: {
         tanggal_masuk: { lte: monthEnd },

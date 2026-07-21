@@ -38,18 +38,18 @@ export const GET = auth(async (req) => {
     const status = searchParams.get("status") || "";
 
     const where: any = {};
-    
+
     if (search) {
       where.OR = [
         { nama: { contains: search, mode: "insensitive" } },
         { no_rm: { contains: search, mode: "insensitive" } }
       ];
     }
-    
+
     if (wardId) {
       where.id_bangsal = wardId;
     }
-    
+
     if (status) {
       where.status = status;
     }
@@ -83,7 +83,7 @@ export const POST = auth(async (req) => {
 
   try {
     const body = await req.json();
-    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, umur, tanggal_lahir, diagnosa, cara_bayar, id_kamar, no_bed, jenis_kelamin } = body;
+    const { nama, no_rm, id_bangsal, tanggal_masuk, tanggal_keluar, dokter_dpjp, umur, tanggal_lahir, diagnosa, cara_bayar, id_kamar, no_bed, jenis_kelamin, asal_pasien, limit_asuransi, hak_kelas, rencana_pulang, catatan } = body;
 
     if (!nama || !no_rm || !id_bangsal || !tanggal_masuk) {
       return Response.json({ message: "Missing required fields" }, { status: 400 });
@@ -142,6 +142,11 @@ export const POST = auth(async (req) => {
         diagnosa: diagnosa || null,
         cara_bayar: cara_bayar || null,
         jenis_kelamin: jenis_kelamin || null,
+        asal_pasien: asal_pasien || null,
+        limit_asuransi: limit_asuransi || null,
+        hak_kelas: hak_kelas || null,
+        rencana_pulang: rencana_pulang || null,
+        catatan: catatan || null,
         createdById: userId,
         updatedById: userId,
       },

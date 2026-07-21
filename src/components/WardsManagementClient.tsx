@@ -217,12 +217,16 @@ export default function WardsManagementClient() {
     }
   };
 
+  const getFloorNum = (name: string) => {
+    const match = name.match(/Lt\s*(\d+)/i);
+    return match ? parseInt(match[1], 10) : 999;
+  };
+
   // Filter wards based on search string and status locally
   const filteredWards = wards.filter(w => {
     const matchSearch =
       w.nama_bangsal.toLowerCase().includes(search.toLowerCase()) ||
-      w.kelas.toLowerCase().includes(search.toLowerCase()) ||
-      (w.gedung && w.gedung.toLowerCase().includes(search.toLowerCase()));
+      w.kelas.toLowerCase().includes(search.toLowerCase());
     const matchStatus =
       filterStatus === "semua" ? true :
       filterStatus === "aktif" ? w.status_aktif :
@@ -230,8 +234,11 @@ export default function WardsManagementClient() {
     return matchSearch && matchStatus;
   }).sort((a, b) => {
     // Aktif di atas, non-aktif di bawah
-    if (a.status_aktif === b.status_aktif) return 0;
-    return a.status_aktif ? -1 : 1;
+    if (a.status_aktif !== b.status_aktif) return a.status_aktif ? -1 : 1;
+    const floorA = getFloorNum(a.nama_bangsal);
+    const floorB = getFloorNum(b.nama_bangsal);
+    if (floorA !== floorB) return floorA - floorB;
+    return a.nama_bangsal.localeCompare(b.nama_bangsal);
   });
 
   return (
@@ -264,7 +271,7 @@ export default function WardsManagementClient() {
         <div className="relative flex-1 w-full">
           <input
             type="text"
-            placeholder="Cari gedung, nama bangsal..."
+            placeholder="Cari nama bangsal..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 border border-slate-200 bg-slate-50 text-slate-700 text-xs rounded-xl focus:outline-none focus:border-emerald-500 focus:bg-white transition"
@@ -334,7 +341,6 @@ export default function WardsManagementClient() {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100 uppercase tracking-wider">
-                  <th className="py-3 px-5">Gedung</th>
                   <th className="py-3 px-5">Nama Bangsal</th>
                   <th className="py-3 px-5">Kapasitas Tempat Tidur (TT)</th>
                   <th className="py-3 px-5">Status Aktif</th>
@@ -344,12 +350,6 @@ export default function WardsManagementClient() {
               <tbody className="divide-y divide-slate-100">
                 {filteredWards.map((ward) => (
                   <tr key={ward.id} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="py-3.5 px-5 font-bold text-slate-500">
-                      <span className="bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-lg border border-emerald-100 text-[10px] inline-flex items-center gap-1 font-bold">
-                        <Building2 className="h-3 w-3" />
-                        {ward.gedung || "Gedung 1"}
-                      </span>
-                    </td>
                     <td className="py-3.5 px-5 font-bold text-slate-800">
                       <Link href={`/dashboard/wards/${ward.id}`} className="hover:text-emerald-600 transition-colors">
                         {ward.nama_bangsal}
@@ -460,21 +460,6 @@ export default function WardsManagementClient() {
 
                   <div className="space-y-4">
                     <div>
-                      <FieldLabel>Gedung Penempatan <span className="text-rose-400">*</span></FieldLabel>
-                      <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
-                        <select
-                          required
-                          value={formGedung}
-                          onChange={(e) => setFormGedung(e.target.value)}
-                          className={selectCls}
-                        >
-                          <option value="Gedung 1">Gedung 1</option>
-                          <option value="Gedung 2">Gedung 2</option>
-                        </select>
-                      </FieldWrapper>
-                    </div>
-
-                    <div>
                       <FieldLabel>Nama Bangsal <span className="text-rose-400">*</span></FieldLabel>
                       <FieldWrapper icon={<Layers className="h-3.5 w-3.5" />}>
                         <input
@@ -482,7 +467,7 @@ export default function WardsManagementClient() {
                           required
                           value={formNama}
                           onChange={(e) => setFormNama(e.target.value)}
-                          placeholder="Contoh: ICU, NICU, Kelas 1, dll."
+                          placeholder="Contoh: Lt 6 Gedung 2 Sayap Kanan, ICU, dll."
                           className={inputCls}
                         />
                       </FieldWrapper>
@@ -594,21 +579,6 @@ export default function WardsManagementClient() {
                   </div>
 
                   <div className="space-y-4">
-                    <div>
-                      <FieldLabel>Gedung Penempatan <span className="text-rose-400">*</span></FieldLabel>
-                      <FieldWrapper icon={<Building2 className="h-3.5 w-3.5" />}>
-                        <select
-                          required
-                          value={formGedung}
-                          onChange={(e) => setFormGedung(e.target.value)}
-                          className={selectCls}
-                        >
-                          <option value="Gedung 1">Gedung 1</option>
-                          <option value="Gedung 2">Gedung 2</option>
-                        </select>
-                      </FieldWrapper>
-                    </div>
-
                     <div>
                       <FieldLabel>Nama Bangsal <span className="text-rose-400">*</span></FieldLabel>
                       <FieldWrapper icon={<Layers className="h-3.5 w-3.5" />}>

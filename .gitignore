@@ -41,3 +41,8 @@ yarn-error.log*
 next-env.d.ts
 
 /src/generated/prisma
+AGENTS.md
+CLAUDE.md
+implementation_plan*.md
+scratch/
+
