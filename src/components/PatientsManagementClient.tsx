@@ -352,9 +352,9 @@ export default function PatientsManagementClient() {
                 {patients.map(patient => (
                   <tr key={patient.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="py-3.5 px-5 font-bold text-slate-800">{patient.no_rm}</td>
-                    <td className="py-3.5 px-5 font-semibold text-slate-700">
-                      <div>{patient.nama}</div>
-                      {patient.diagnosa && <div className="text-[10px] text-rose-600 font-bold mt-0.5">Dx: {patient.diagnosa}</div>}
+                    <td className="py-3.5 px-5 font-semibold text-slate-700 max-w-[200px]">
+                      <div className="truncate" title={patient.nama}>{patient.nama}</div>
+                      {patient.diagnosa && <div className="text-[10px] text-rose-600 font-bold mt-0.5 truncate" title={patient.diagnosa}>Dx: {patient.diagnosa}</div>}
                     </td>
                     <td className="py-3.5 px-5 font-medium text-slate-600">
                       <div>{patient.umur ? `${patient.umur} Thn` : "-"}</div>

@@ -189,9 +189,9 @@ export default function ActivePatientsClient() {
                 {patients.map(p => (
                   <tr key={p.id} className="hover:bg-slate-50/50 transition-colors">
                     <td className="py-3.5 px-5 font-bold text-slate-800">{p.no_rm}</td>
-                    <td className="py-3.5 px-5">
-                      <div className="font-semibold text-slate-700">{p.nama}</div>
-                      {p.diagnosa && <div className="text-[10px] text-rose-600 font-bold mt-0.5">Dx: {p.diagnosa}</div>}
+                    <td className="py-3.5 px-5 max-w-[200px]">
+                      <div className="font-semibold text-slate-700 truncate" title={p.nama}>{p.nama}</div>
+                      {p.diagnosa && <div className="text-[10px] text-rose-600 font-bold mt-0.5 truncate" title={p.diagnosa}>Dx: {p.diagnosa}</div>}
                     </td>
                     <td className="py-3.5 px-5 text-slate-600">
                       <div>{p.umur ? `${p.umur} Thn` : "-"}</div>

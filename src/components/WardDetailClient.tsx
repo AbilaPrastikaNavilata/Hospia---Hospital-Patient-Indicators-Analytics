@@ -721,17 +721,17 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                       ? 'bg-emerald-50/40 border-emerald-100'
                                       : 'bg-slate-50/50 border-dashed border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/20'
                                     }`}>
-                                    <div className="flex items-center justify-between">
-                                      <div className="flex items-center gap-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
                                         <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
                                           }`}>
                                           <Bed className="h-3.5 w-3.5" />
                                         </div>
                                         {patient ? (
-                                          <div className="min-w-0">
-                                            <div className="text-xs font-bold text-slate-800 truncate">{patient.nama}</div>
+                                          <div className="min-w-0 flex-1">
+                                            <div className="text-xs font-bold text-slate-800 truncate" title={patient.nama}>{patient.nama}</div>
                                             <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                              <span className="text-[9px] text-slate-400 font-medium">RM: {patient.no_rm}</span>
+                                              <span className="text-[9px] text-slate-400 font-medium shrink-0">RM: {patient.no_rm}</span>
                                               {patient.cara_bayar && (
                                                 <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
                                                     patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
@@ -744,10 +744,10 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                                 </span>
                                               )}
                                             </div>
-                                            {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5">Dx: {patient.diagnosa}</div>}
-                                            {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5">DPJP: {patient.dokter_dpjp}</div>}
+                                            {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5 truncate" title={patient.diagnosa}>Dx: {patient.diagnosa}</div>}
+                                            {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5 truncate" title={patient.dokter_dpjp}>DPJP: {patient.dokter_dpjp}</div>}
                                             {patient.catatan && (
-                                              <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1">
+                                              <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1 break-words">
                                                 📝 <span className="font-medium">{patient.catatan}</span>
                                               </div>
                                             )}
@@ -800,17 +800,17 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                               ? 'bg-emerald-50/40 border-emerald-100'
                               : 'bg-slate-50/50 border-dashed border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/20'
                             }`}>
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
                                 <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${patient ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-400'
                                   }`}>
                                   <Bed className="h-3.5 w-3.5" />
                                 </div>
                                 {patient ? (
-                                  <div className="min-w-0">
-                                    <div className="text-xs font-bold text-slate-800 truncate">{patient.nama}</div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-xs font-bold text-slate-800 truncate" title={patient.nama}>{patient.nama}</div>
                                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                                      <span className="text-[9px] text-slate-400 font-medium">RM: {patient.no_rm}</span>
+                                      <span className="text-[9px] text-slate-400 font-medium shrink-0">RM: {patient.no_rm}</span>
                                       {patient.cara_bayar && (
                                         <span className={`text-[8px] font-bold px-1.5 py-0.5 rounded-full ${patient.cara_bayar === 'BPJS' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
                                             patient.cara_bayar === 'Asuransi' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
@@ -823,11 +823,11 @@ export default function WardDetailClient({ wardId }: { wardId: string }) {
                                         </span>
                                       )}
                                     </div>
-                                    {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5">Dx: {patient.diagnosa}</div>}
-                                    {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5">DPJP: {patient.dokter_dpjp}</div>}
-                                    {patient.rencana_pulang && <div className="text-[9px] text-teal-600 font-semibold mt-0.5">Rencana Pulang: {patient.rencana_pulang}</div>}
+                                    {patient.diagnosa && <div className="text-[9px] text-rose-600 font-semibold mt-0.5 truncate" title={patient.diagnosa}>Dx: {patient.diagnosa}</div>}
+                                    {patient.dokter_dpjp && <div className="text-[9px] text-slate-400 mt-0.5 truncate" title={patient.dokter_dpjp}>DPJP: {patient.dokter_dpjp}</div>}
+                                    {patient.rencana_pulang && <div className="text-[9px] text-teal-600 font-semibold mt-0.5 truncate">Rencana Pulang: {patient.rencana_pulang}</div>}
                                     {patient.catatan && (
-                                      <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1">
+                                      <div className="text-[8.5px] bg-amber-50/80 border border-amber-200 text-amber-900 rounded-lg p-1.5 mt-1 break-words">
                                         📝 <span className="font-medium">{patient.catatan}</span>
                                       </div>
                                     )}

@@ -89,7 +89,6 @@ export default function DashboardClient() {
   const [error, setError] = useState("");
   const [mounted, setMounted] = useState(false);
   const [wardSort, setWardSort] = useState<"desc" | "asc">("desc");
-  const [wardGedungFilter, setWardGedungFilter] = useState<string>("Semua");
   const [trendPeriod, setTrendPeriod] = useState<"week" | "month" | "year">("week");
   const [exporting, setExporting] = useState(false);
 
@@ -527,28 +526,6 @@ export default function DashboardClient() {
             </button>
           </div>
 
-          {/* Filter Gedung */}
-          {(() => {
-            const gedungList = ["Semua", ...Array.from(new Set(activeWards.map(w => w.gedung || "Lainnya"))).sort()];
-            return (
-              <div className="flex gap-1.5 mb-4">
-                {gedungList.map(g => (
-                  <button
-                    key={g}
-                    onClick={() => setWardGedungFilter(g)}
-                    className={`px-3 py-1 text-[10px] font-bold rounded-lg transition cursor-pointer ${
-                      wardGedungFilter === g
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                    }`}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
-            );
-          })()}
-
           <div className="flex-1 space-y-4 overflow-y-auto max-h-[300px] pr-1">
             {activeWards.length === 0 && (
               <div className="text-center text-slate-400 text-xs py-8">
@@ -556,21 +533,11 @@ export default function DashboardClient() {
               </div>
             )}
             {(() => {
-              const filtered = wardGedungFilter === "Semua"
-                ? activeWards
-                : activeWards.filter(w => (w.gedung || "Lainnya") === wardGedungFilter);
-
-              const sorted = [...filtered].sort((a, b) => {
+              const sorted = [...activeWards].sort((a, b) => {
                 const rateA = a.jumlah_tempat_tidur > 0 ? a._count.patients / a.jumlah_tempat_tidur : 0;
                 const rateB = b.jumlah_tempat_tidur > 0 ? b._count.patients / b.jumlah_tempat_tidur : 0;
                 return wardSort === "desc" ? rateB - rateA : rateA - rateB;
               });
-
-              if (sorted.length === 0) return (
-                <div className="text-center text-slate-400 text-xs py-8">
-                  Tidak ada bangsal di {wardGedungFilter}
-                </div>
-              );
 
               return sorted.map((ward) => {
                 const activeCount = ward._count.patients;
